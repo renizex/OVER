@@ -10,7 +10,7 @@ pub enum Node {
     List(Vec<Node>, usize, usize),
     Binary(Box<Node>, Token, Box<Node>),
     UnaryMinus(Box<Node>),
-    Assignment(String, Box<Node>, usize, usize),
+    Assignment(Box<Node>, Box<Node>, usize, usize),
     If(Box<Node>, Box<Node>, Option<Box<Node>>, usize, usize),
     While(Box<Node>, Box<Node>, Option<Box<Node>>, usize, usize),
     Loop(Box<Node>, usize, usize),
@@ -24,6 +24,7 @@ pub enum Node {
     Class(Box<Node>, Vec<Node>, usize, usize),
     ClassCall(Box<Node>, Vec<Node>, usize, usize),
     Object(Box<Node>, Box<Node>, usize, usize),
+    Methods(Box<Node>, Vec<Node>, usize, usize)
 }
 
 impl Node {
@@ -55,6 +56,7 @@ impl Node {
             Node::Class(_, _, start, end) => (*start, *end),
             Node::ClassCall(_, _, start, end) => (*start, *end),
             Node::Object(_, _, start, end) => (*start, *end),
+            Node::Methods(_, _, start, end) => (*start, *end),
         }
     }
 
@@ -68,7 +70,7 @@ impl Node {
             Node::List(list, _, _) => {let result: Vec<String> = list.iter().map(|x| x.value()).collect(); "[".to_string() + &result.join(", ") + "]"},
             Node::Binary(start_node, operator, end_node) => {let start = start_node.value(); let end = end_node.value(); start + &operator.value() + &end},
             Node::UnaryMinus(node) => "-".to_owned() + &node.value(),
-            Node::Assignment(start, end, _, _) => start.to_owned() + "=" + &end.value(),
+            Node::Assignment(start, end, _, _) => start.value().to_owned() + "=" + &end.value(),
             Node::If(condition, body, _, _, _) => {"if ".to_owned() + &condition.value() + " {\n" + &body.value() + "\n" + "}"}
             Node::While(condition, body, _, _, _) => {"while ".to_owned() + &condition.value() + " {\n" + &body.value() + "\n" + "}"}
             Node::Loop(body, _, _) => {"loop ".to_owned() + " {" + &body.value() + "}"}
@@ -89,7 +91,8 @@ impl Node {
             Node::Index(list, index, _, _) => format!("{}[{}]", list.value(), index.value()),
             Node::Class(identifier, fields , _, _) => {let vector: Vec<String> = fields.iter().map(|x| x.value()).collect(); format!("{} {{{}", identifier.value(), vector.join(" "))},
             Node::ClassCall(identifier, _ , _, _) => identifier.value(),
-            Node::Object(identifier, _, _, _) => identifier.value()
+            Node::Object(_, identifier, _, _) => identifier.value(),
+            Node::Methods(identifier, _, _, _) => identifier.value(),
         }
     }
 }

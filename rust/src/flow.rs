@@ -14,7 +14,7 @@ pub enum Flow {
 #[derive(Clone, PartialEq)]
 #[derive(Debug)]
 pub enum Value {
-    Object(HashMap<String, Node>),
+    Object(HashMap<String, Flow>),
     Number(f64),
     Bool(bool),
     String(String),

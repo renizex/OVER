@@ -31,4 +31,5 @@ fn tests() {
     assert_eq!(run("x = [1, \"shit\", false] x.pop() x"), "[1, \"shit\"]");
     assert_eq!(run("x = [1, 2, false] pop(x) pop(x) x"), "[1]");
     assert_eq!(run("x = [1, 2, 3] pop(x) pop(x) append(x, 4) pop(x) append(x, 5) x"), "[1, 5]");
+    assert_eq!(run("ГАВНО ЕБАНОЕ"), "[1, 5]");
 }

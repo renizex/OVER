@@ -57,9 +57,27 @@ impl Interpret {
                 self.binary(left, operator, right, node)
             }
             Node::Assignment(variable, expression, _, _) => {
-                let expression: Flow = self.evaluate(expression)?;
-                self.variables.set(variable.clone(), expression.clone());
-                Ok(expression)
+                let expression = self.evaluate(expression)?;
+                match &**variable {
+                    Node::Identifier(_, _, _) => {
+                        self.variables.set(variable.value(), expression.clone());
+                        Ok(expression)
+                    },
+                    Node::Object(object, attribute, _, _) => {
+                        let objects = match self.variables.get(object.value()) {
+                            Some(Flow::Value(Value::Object(mut objects))) => {
+                                objects.insert(attribute.value(), expression);
+                                objects
+                            },
+                            _ => unreachable!()
+                        };
+                        self.variables.set(object.value(), Flow::Value(Value::Object(objects)));
+                        Ok(Flow::Value(Nothing))
+
+                    },
+                    _=> unreachable!()
+                }
+
             }
             Node::If(condition, body, elsebody, _, _) => {
                 if self.evaluate(condition)?.expect_bool()? {
@@ -170,7 +188,7 @@ impl Interpret {
                         }
                         _=> unreachable!()
                     };
-                    self.evaluate(&Node::Assignment(list_identifier, Box::new(Node::List(list, 0, 0)), 0, 0))?;
+                    self.evaluate(&Node::Assignment(Box::new(Node::Identifier(list_identifier, 0, 0)), Box::new(Node::List(list, 0, 0)), 0, 0))?;
                     return Ok(Flow::Value(Nothing))
                 }
                 if &identifier.value() == "pop" {
@@ -184,7 +202,7 @@ impl Interpret {
                         Some(some) => self.evaluate(&some)?,
                         None => Flow::Value(Nothing)
                     };
-                    self.evaluate(&Node::Assignment(identifier, Box::new(Node::List(list, 0, 0)), 0, 0))?;
+                    self.evaluate(&Node::Assignment(Box::new(Node::Identifier(identifier, 0, 0)), Box::new(Node::List(list, 0, 0)), 0, 0))?;
                     return Ok(popped)
                 }
                 if &identifier.value() == "print" {
@@ -269,32 +287,42 @@ impl Interpret {
             }
             Node::ClassCall(identifier, fields, start, end) => {
                 let mut objects = HashMap::new();
-                match self.classes.get(&identifier.value()) {
-                    Some(class) => match class.clone() {
+                let arguments = match self.classes.get(&identifier.value()) {
+                    Some(class) => match class {
                         Node::Class(_, arguments, _, _) => {
-                            if fields.len() != arguments.len() {
-                                return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected {} arguments, got {}.\n{:?}", arguments.len(), fields.len(), fields))))
-                            }
-                            for (arguments, field) in arguments.iter().zip(fields.iter()) {
-                                objects.insert(arguments.value(), field.clone());
-                            }
-                            self.variables.set(identifier.value(), Flow::Value(Value::Object(objects.clone())));
+                            arguments.clone()
                         },
                         _=> unreachable!()
                     },
                     None => {let (start, end) = identifier.info(); return Err(InterpretError::InvalidCall(error(&self.expression, &start, &end, format!("class {} does not exist.", identifier.value()))))}
                 };
+                if fields.len() != arguments.len() {
+                    return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected {} arguments, got {}.\n{:?}", arguments.len(), fields.len(), fields))))
+                }
+                for (arguments, field) in arguments.iter().zip(fields.iter()) {
+                    objects.insert(arguments.value(), self.evaluate(field)?);
+                }
+                self.variables.set(identifier.value(), Flow::Value(Value::Object(objects.clone())));
                 Ok(Flow::Value(Value::Object(objects)))
             }
             Node::Object(identifier, attribute, _, _) => {
                 let evaluated = self.evaluate(identifier)?;
                 match evaluated {
                     Flow::Value(Value::Object(attributes)) => match attributes.get(&attribute.value()) {
-                        Some(node) => Ok(self.evaluate(node)?),
+                        Some(flow) => Ok(flow.clone()),
                         None => {let (start, end) = attribute.info(); Err(InterpretError::InvalidCall(error(&self.expression, &start, &end,format!("'{}' does not have attribute '{}'.", identifier.value(), attribute.value()))))}
                     },
                     _=> {let (start, end) = identifier.info(); Err(InterpretError::InvalidCall(error(&self.expression, &start, &end, format!("{} does not have attributes.", evaluated.type_name()))))}
                 }
+            }
+            Node::Methods(identifier, methods, _, _) => {
+                if !self.classes.contains_key(&identifier.value()) {
+                    let (start, end) = identifier.info(); return Err(InterpretError::InvalidVariable(error(&self.expression, &start, &end, format!("class '{}' does not exist.", identifier.value()))))
+                }
+                for method in methods {
+                    self.evaluate(method)?;
+                }
+                Ok(Flow::Value(Nothing))
             }
         }
     }
@@ -316,6 +344,7 @@ impl Interpret {
             _=> unreachable!()
         }
     }
+
     fn recursive_pop(&mut self, identifier: Node, indices: &mut Vec<Node>) -> Result<((Option<Node>, Vec<Node>), String), InterpretError> {
         match &identifier {
             Node::Index(identifier, index, _, _) => {
