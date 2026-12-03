@@ -1,41 +1,87 @@
-use std::collections::HashMap;
-use std::io::Write;
-use crate::tokens::Token;
-use crate::nodes::Node;
-use crate::flow::{Value, Flow};
 use crate::errors::{InterpretError, error};
 use crate::flow::Value::Nothing;
+use crate::flow::{Flow, Value};
+use crate::nodes::Node;
 use crate::operations::*;
+use crate::tokens::Token;
+use std::collections::HashMap;
+use std::io::Write;
 
 pub fn interpret(node: &Node, expression: &str) -> Result<Flow, InterpretError> {
-    let scope = Scope{ local: HashMap::new(), parent: HashMap::new()};
-    let functions = HashMap::<String, Node>::new();
-    let classes = HashMap::<String, Node>::new();
-    let mut interpret = Interpret{variables: scope.clone(), classes, functions, expression: expression.to_string()};
+    let mut interpret = Interpret {
+        variables: Vec::new(),
+        objects: HashMap::new(),
+        classes: HashMap::new(),
+        functions: HashMap::new(),
+        expression: expression.to_string(),
+    };
     interpret.evaluate(node)
 }
 
 struct Interpret {
-    variables: Scope,
+    variables: Vec<HashMap<String, Flow>>,
+    objects: HashMap<usize, HashMap<String, Flow>>,
     classes: HashMap<String, Node>,
     functions: HashMap<String, Node>,
     expression: String,
 }
 
 impl Interpret {
-    fn binary(&self, left: Flow, operator: &Token, right: Flow, node: &Node) -> Result<Flow, InterpretError> {
+    fn binary(
+        &self,
+        left: Flow,
+        operator: &Token,
+        right: Flow,
+        node: &Node,
+    ) -> Result<Flow, InterpretError> {
         match operator {
             Token::Plus(_, _) => Ok(Flow::Value(plus(left, right)?)),
-            Token::Minus(_, _) => {let a: f64 = left.expect_number()?; let b: f64 = right.expect_number()?; Ok(Flow::Value(Value::Number(minus(a, b))))},
-            Token::Multiply(_, _) => {let a: f64 = left.expect_number()?; let b: f64 = right.expect_number()?; Ok(Flow::Value(Value::Number(multiply(a, b))))},
-            Token::Divide(_, _) => {let a: f64 = left.expect_number()?; let b: f64 = right.expect_number()?; Ok(Flow::Value(Value::Number(divide(a, b)?)))},
-            Token::Greater(_, _) => {let a: f64 = left.expect_number()?; let b: f64 = right.expect_number()?; Ok(Flow::Value(Value::Bool(greater(a, b))))},
-            Token::Less(_, _) => {let a: f64 = left.expect_number()?; let b: f64 = right.expect_number()?; Ok(Flow::Value(Value::Bool(less(a, b))))},
-            Token::Equal(_, _) => {Ok(Flow::Value(Value::Bool(equal(left, right)?)))},
-            Token::GreaterEqual(_, _) => {let a: f64 = left.expect_number()?; let b: f64 = right.expect_number()?;  Ok(Flow::Value(Value::Bool(greaterequal(a, b))))},
-            Token::LessEqual(_, _) => {let a: f64 = left.expect_number()?; let b: f64 = right.expect_number()?;  Ok(Flow::Value(Value::Bool(lessequal(a, b))))},
-            Token::NotEqual(_, _) => {Ok(Flow::Value(Value::Bool(!equal(left, right)?)))},
-            _ => {let (value, (start, end)) = (&node.value(), &node.info()); Err(InterpretError::InvalidOperator(error(&self.expression, start, end, format!("unknown operator '{value}'."))))}
+            Token::Minus(_, _) => {
+                let a: f64 = left.expect_number()?;
+                let b: f64 = right.expect_number()?;
+                Ok(Flow::Value(Value::Number(minus(a, b))))
+            }
+            Token::Multiply(_, _) => {
+                let a: f64 = left.expect_number()?;
+                let b: f64 = right.expect_number()?;
+                Ok(Flow::Value(Value::Number(multiply(a, b))))
+            }
+            Token::Divide(_, _) => {
+                let a: f64 = left.expect_number()?;
+                let b: f64 = right.expect_number()?;
+                Ok(Flow::Value(Value::Number(divide(a, b)?)))
+            }
+            Token::Greater(_, _) => {
+                let a: f64 = left.expect_number()?;
+                let b: f64 = right.expect_number()?;
+                Ok(Flow::Value(Value::Bool(greater(a, b))))
+            }
+            Token::Less(_, _) => {
+                let a: f64 = left.expect_number()?;
+                let b: f64 = right.expect_number()?;
+                Ok(Flow::Value(Value::Bool(less(a, b))))
+            }
+            Token::Equal(_, _) => Ok(Flow::Value(Value::Bool(equal(left, right)?))),
+            Token::GreaterEqual(_, _) => {
+                let a: f64 = left.expect_number()?;
+                let b: f64 = right.expect_number()?;
+                Ok(Flow::Value(Value::Bool(greaterequal(a, b))))
+            }
+            Token::LessEqual(_, _) => {
+                let a: f64 = left.expect_number()?;
+                let b: f64 = right.expect_number()?;
+                Ok(Flow::Value(Value::Bool(lessequal(a, b))))
+            }
+            Token::NotEqual(_, _) => Ok(Flow::Value(Value::Bool(!equal(left, right)?))),
+            _ => {
+                let (value, (start, end)) = (node.value(), node.info());
+                Err(InterpretError::InvalidOperator(error(
+                    &self.expression,
+                    start,
+                    end,
+                    format!("unknown operator '{value}'."),
+                )))
+            }
         }
     }
 
@@ -49,10 +95,10 @@ impl Interpret {
                 let left: Flow = self.evaluate(left)?;
                 let right: Flow = self.evaluate(right)?;
                 if left.option_return() {
-                    return Ok(left)
+                    return Ok(left);
                 }
                 if right.option_return() {
-                    return Ok(right)
+                    return Ok(right);
                 }
                 self.binary(left, operator, right, node)
             }
@@ -60,32 +106,35 @@ impl Interpret {
                 let expression = self.evaluate(expression)?;
                 match &**variable {
                     Node::Identifier(_, _, _) => {
-                        self.variables.set(variable.value(), expression.clone());
+                        if !self.variables.is_empty() {
+                            let length = self.variables.len() - 1;
+                            self.variables[length].insert(variable.value(), expression.clone());
+                            return Ok(expression)
+                        }
+                        let mut hashmap = HashMap::new();
+                        hashmap.insert(variable.value(), expression.clone());
+                        self.variables.push(hashmap);
                         Ok(expression)
-                    },
-                    Node::Object(object, attribute, _, _) => {
-                        let objects = match self.variables.get(object.value()) {
-                            Some(Flow::Value(Value::Object(mut objects))) => {
-                                objects.insert(attribute.value(), expression);
-                                objects
-                            },
-                            _ => unreachable!()
-                        };
-                        self.variables.set(object.value(), Flow::Value(Value::Object(objects)));
-                        Ok(Flow::Value(Nothing))
-
-                    },
-                    _=> unreachable!()
+                    }
+                    Node::AttributeCall(object, attribute, start, end) => {
+                        if !self.variables.is_empty() {
+                            let length = self.variables.len() - 1;
+                            if let Some(Flow::Value(Value::Object(id))) = self.variables[length].get_mut(&object.value()) {
+                                self.objects.get_mut(id).unwrap().insert(attribute.value(), expression.clone());
+                                return Ok(expression)
+                            }
+                        }
+                        Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("object '{}' does not exist.", object.value()))))
+                    }
+                    _ => unreachable!(),
                 }
-
             }
             Node::If(condition, body, elsebody, _, _) => {
                 if self.evaluate(condition)?.expect_bool()? {
                     self.evaluate(body)
-                }
-                else {
+                } else {
                     if let Some(node) = elsebody {
-                        return self.evaluate(node)
+                        return self.evaluate(node);
                     }
                     Ok(Flow::Value(Nothing))
                 }
@@ -95,18 +144,20 @@ impl Interpret {
                 let mut count: i32 = 0;
                 while self.evaluate(condition)?.expect_bool()? {
                     if count >= 1000000 {
-                        return Err(InterpretError::ExecutionLimit(String::from("ERROR: execution limit exceed.")))
+                        return Err(InterpretError::ExecutionLimit(String::from(
+                            "ERROR: execution limit exceed.",
+                        )));
                     }
                     let result: Flow = self.evaluate(body)?;
                     count += 1;
                     if result.option_break() {
-                        return Ok(Flow::Value(Nothing))
+                        return Ok(Flow::Value(Nothing));
                     }
                     if result.option_continue() {
                         continue;
                     }
                     if result.option_return() {
-                        return Ok(result)
+                        return Ok(result);
                     }
                     last_result = result
                 }
@@ -119,18 +170,20 @@ impl Interpret {
                 let mut count: i32 = 0;
                 loop {
                     if count >= 1000000 {
-                        return Err(InterpretError::ExecutionLimit(String::from("ERROR: execution limit exceed.")))
+                        return Err(InterpretError::ExecutionLimit(String::from(
+                            "ERROR: execution limit exceed.",
+                        )));
                     }
                     let result: Flow = self.evaluate(body)?;
                     count += 1;
                     if result.option_break() {
-                        return Ok(Flow::Value(Nothing))
+                        return Ok(Flow::Value(Nothing));
                     }
                     if result.option_continue() {
                         continue;
                     }
                     if result.option_return() {
-                        return Ok(result)
+                        return Ok(result);
                     }
                 }
             }
@@ -141,18 +194,21 @@ impl Interpret {
                 for node in nodes {
                     result = self.evaluate(node)?;
                     if result.option_break() {
-                        return Ok(Flow::Break)
+                        return Ok(Flow::Break);
                     }
                     if result.option_continue() {
-                        return Ok(Flow::Continue)
+                        return Ok(Flow::Continue);
                     }
                     if result.option_return() {
-                        return Ok(result)
+                        return Ok(result);
                     }
-                };
+                }
                 Ok(result)
             }
-            Node::Bool(bool, _, _) => {let bool = *bool; Ok(Flow::Value(Value::Bool(bool)))},
+            Node::Bool(bool, _, _) => {
+                let bool = *bool;
+                Ok(Flow::Value(Value::Bool(bool)))
+            }
             Node::UnaryMinus(node) => {
                 let number: f64 = self.evaluate(node)?.expect_number()?;
                 Ok(Flow::Value(Value::Number(unary_minus(number))))
@@ -164,46 +220,76 @@ impl Interpret {
             Node::FunctionCall(identifier, arguments, start, end) => {
                 if &identifier.value() == "append" {
                     if arguments.len() != 2 {
-                        let (start, end) = identifier.info(); return Err(InterpretError::InvalidCall(error(&self.expression, &start, &end, format!("expected 1 arguments, got {}.", arguments.len() - 1))))
+                        let (start, end) = identifier.info();
+                        return Err(InterpretError::InvalidCall(error(
+                            &self.expression,
+                            start,
+                            end,
+                            format!("expected 1 arguments, got {}.", arguments.len() - 1),
+                        )));
                     }
                     let mut god = arguments.clone();
                     let argument = god.pop().unwrap();
                     let (list, list_identifier) = match god.pop() {
-                        Some(node) => {
-                            match node.clone() {
-                                Node::Identifier(identifier, _, _) => {
-                                    let mut list = match self.evaluate(&node)? {
-                                        Flow::Value(Value::List(list)) => convert(list),
-                                        _ => unreachable!()
-                                    };
-                                    list.push(argument);
-                                    (list, identifier)
-                                },
-                                Node::Index(identifier, index, _, _) => {
-                                    let mut indices = vec![*index];
-                                    self.recursive_append(&identifier, &mut indices, argument)?
-                                },
-                                _=> {let (start, end) = identifier.info(); return Err(InterpretError::InvalidCall(error(&self.expression.clone(), &start, &end, format!("{} does not have attributes.", self.evaluate(&node)?.type_name()))))}
+                        Some(node) => match node.clone() {
+                            Node::Identifier(identifier, _, _) => {
+                                let mut list = match self.evaluate(&node)? {
+                                    Flow::Value(Value::List(list)) => convert(list),
+                                    _ => unreachable!(),
+                                };
+                                list.push(argument);
+                                (list, identifier)
                             }
-                        }
-                        _=> unreachable!()
+                            Node::Index(identifier, index, _, _) => {
+                                let mut indices = vec![*index];
+                                self.recursive_append(&identifier, &mut indices, argument)?
+                            }
+                            _ => {
+                                let (start, end) = identifier.info();
+                                return Err(InterpretError::InvalidCall(error(
+                                    &self.expression.clone(),
+                                    start,
+                                    end,
+                                    format!(
+                                        "{} does not have attributes.",
+                                        self.evaluate(&node)?.type_name()
+                                    ),
+                                )));
+                            }
+                        },
+                        _ => unreachable!(),
                     };
-                    self.evaluate(&Node::Assignment(Box::new(Node::Identifier(list_identifier, 0, 0)), Box::new(Node::List(list, 0, 0)), 0, 0))?;
-                    return Ok(Flow::Value(Nothing))
+                    self.evaluate(&Node::Assignment(
+                        Box::new(Node::Identifier(list_identifier, 0, 0)),
+                        Box::new(Node::List(list, 0, 0)),
+                        0,
+                        0,
+                    ))?;
+                    return Ok(Flow::Value(Nothing));
                 }
                 if &identifier.value() == "pop" {
                     if arguments.len() > 1 {
-                        let (start, end) = identifier.info(); return Err(InterpretError::InvalidCall(error(&self.expression, &start, &end, format!("expected 0 arguments, got {}.", arguments.len() - 1))))
+                        let (start, end) = identifier.info();
+                        return Err(InterpretError::InvalidCall(error(
+                            &self.expression,
+                            start,
+                            end,
+                            format!("expected 0 arguments, got {}.", arguments.len() - 1),
+                        )));
                     }
-                    let ((popped, list), identifier) =  {
-                        self.recursive_pop(arguments[0].clone(), &mut Vec::new())?
-                    };
+                    let ((popped, list), identifier) =
+                        { self.recursive_pop(arguments[0].clone(), &mut Vec::new())? };
                     let popped = match popped {
                         Some(some) => self.evaluate(&some)?,
-                        None => Flow::Value(Nothing)
+                        None => Flow::Value(Nothing),
                     };
-                    self.evaluate(&Node::Assignment(Box::new(Node::Identifier(identifier, 0, 0)), Box::new(Node::List(list, 0, 0)), 0, 0))?;
-                    return Ok(popped)
+                    self.evaluate(&Node::Assignment(
+                        Box::new(Node::Identifier(identifier, 0, 0)),
+                        Box::new(Node::List(list, 0, 0)),
+                        0,
+                        0,
+                    ))?;
+                    return Ok(popped);
                 }
                 if &identifier.value() == "print" {
                     let mut formatted_output = Vec::new();
@@ -211,52 +297,87 @@ impl Interpret {
                         formatted_output.push(self.evaluate(node)?.display())
                     }
                     println!("{}", formatted_output.join(", "));
-                    return Ok(Flow::Value(Nothing))
+                    return Ok(Flow::Value(Nothing));
                 }
                 if &identifier.value() == "input" {
                     if arguments.len() > 1 {
-                        let (start, end) = identifier.info(); return Err(InterpretError::InvalidCall(error(&self.expression, &start, &end, format!("expected 1 arguments, got {}.", arguments.len() - 1))))
+                        let (start, end) = identifier.info();
+                        return Err(InterpretError::InvalidCall(error(
+                            &self.expression,
+                            start,
+                            end,
+                            format!("expected 1 arguments, got {}.", arguments.len() - 1),
+                        )));
                     }
                     if let Some(some) = arguments.first() {
                         print!("{}", self.evaluate(some)?.display());
-                        std::io::stdout().flush().map_err(|error| InterpretError::UnexpectedValue(error.to_string()))?;
+                        std::io::stdout()
+                            .flush()
+                            .map_err(|error| InterpretError::UnexpectedValue(error.to_string()))?;
                     }
                     let mut input = String::new();
-                    std::io::stdin().read_line(&mut input).map_err(|error| InterpretError::UnexpectedValue(error.to_string()))?;
-                    return Ok(Flow::Value(Value::String(input.replace("\n", "").replace("\r", ""))))
+                    std::io::stdin()
+                        .read_line(&mut input)
+                        .map_err(|error| InterpretError::UnexpectedValue(error.to_string()))?;
+                    return Ok(Flow::Value(Value::String(
+                        input.replace("\n", "").replace("\r", ""),
+                    )));
                 }
                 match self.functions.get(&identifier.value()).cloned() {
                     Some(value) => match value {
                         Node::Function(_, parameters, body, _, _) => {
                             if arguments.len() != parameters.len() {
-                                return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected {} arguments, got {}.", parameters.len(), arguments.len()))))
+                                return Err(InterpretError::InvalidCall(error(
+                                    &self.expression,
+                                    *start,
+                                    *end,
+                                    format!(
+                                        "expected {} arguments, got {}.",
+                                        parameters.len(),
+                                        arguments.len()
+                                    ),
+                                )));
                             }
                             let mut local = HashMap::new();
-                            for (parameter, argument) in parameters.iter().zip(arguments.iter()) {
-                                let parameter = parameter.value();
-                                let argument = self.evaluate(argument)?;
-                                local.insert(parameter, argument);
+                            for (original_argument, called_argument) in parameters.iter().zip(arguments.iter()) {
+                                let original_argument = original_argument.value();
+                                let called_argument = self.evaluate(called_argument)?;
+                                local.insert(original_argument, called_argument);
                             }
-                            self.variables = Scope{local, parent: self.variables.parent.clone()};
+                            self.variables.push(local);
                             match self.evaluate(&body.clone())? {
                                 Flow::Return(expression) => {
                                     if let Some(expression) = expression {
-                                        return self.evaluate(&expression)
+                                        let result = self.evaluate(&expression);
+                                        self.variables.pop();
+                                        return result;
                                     }
                                     Ok(Flow::Value(Nothing))
                                 }
-                                _ => Ok(Flow::Value(Nothing))
+                                _ => Ok(Flow::Value(Nothing)),
                             }
                         }
-                        _ => unreachable!()
+                        _ => unreachable!(),
                     },
-                    None => {let (start, end) = identifier.info(); Err(InterpretError::InvalidVariable(error(&self.expression, &start, &end, format!("function '{}' does not exist.", identifier.value()))))}
+                    None => {
+                        let (start, end) = identifier.info();
+                        Err(InterpretError::InvalidVariable(error(
+                            &self.expression,
+                            start,
+                            end,
+                            format!("function '{}' does not exist.", identifier.value()),
+                        )))
+                    }
                 }
             }
             Node::Return(expression, _, _) => {
-                let expression = if expression.is_some() {Some(*expression.clone().unwrap())} else {None};
+                let expression = if expression.is_some() {
+                    Some(*expression.clone().unwrap())
+                } else {
+                    None
+                };
                 Ok(Flow::Return(expression))
-            },
+            }
             Node::List(list, _, _) => {
                 let mut result = Vec::new();
                 for node in list {
@@ -271,16 +392,48 @@ impl Interpret {
                     Flow::Value(Value::List(list)) => match index {
                         Flow::Value(Value::Number(index)) => {
                             let index = format_to_usize(index, &self.expression, start, end)?;
-                                match list.get(index) {
-                                    Some(value) => Ok(value.clone()),
-                                    None => {let (start, end) = (*start, *end); let maximum = if !list.is_empty() {(list.len() - 1).to_string()} else {"list is empty".to_string()}; Err(InterpretError::InvalidVariable(error(&self.expression, &start, &end, format!("index {} out of range. maximum index: {}", index,  maximum))))}
+                            match list.get(index) {
+                                Some(value) => Ok(value.clone()),
+                                None => {
+                                    let (start, end) = (*start, *end);
+                                    let maximum = if !list.is_empty() {
+                                        (list.len() - 1).to_string()
+                                    } else {
+                                        "list is empty".to_string()
+                                    };
+                                    Err(InterpretError::InvalidVariable(error(
+                                        &self.expression,
+                                        start,
+                                        end,
+                                        format!(
+                                            "index {} out of range. maximum index: {}",
+                                            index, maximum
+                                        ),
+                                    )))
                                 }
                             }
-                        _ => {let (start, end) = (*start, *end); Err(InterpretError::InvalidVariable(error(&self.expression, &start, &end, String::from("index can only be integer."))))}
+                        }
+                        _ => {
+                            let (start, end) = (*start, *end);
+                            Err(InterpretError::InvalidVariable(error(
+                                &self.expression,
+                                start,
+                                end,
+                                String::from("index can only be integer."),
+                            )))
+                        }
                     },
-                    _ => {let (start, end) = identifier.info(); Err(InterpretError::InvalidVariable(error(&self.expression, &start, &end, format!("'{}' is not a list.", flow.display()))))}
+                    _ => {
+                        let (start, end) = identifier.info();
+                        Err(InterpretError::InvalidVariable(error(
+                            &self.expression,
+                            start,
+                            end,
+                            format!("'{}' is not a list.", flow.display()),
+                        )))
+                    }
                 }
-            },
+            }
             Node::Class(identifier, _, _, _) => {
                 self.classes.insert(identifier.value(), node.clone());
                 Ok(Flow::Value(Nothing))
@@ -289,35 +442,89 @@ impl Interpret {
                 let mut objects = HashMap::new();
                 let arguments = match self.classes.get(&identifier.value()) {
                     Some(class) => match class {
-                        Node::Class(_, arguments, _, _) => {
-                            arguments.clone()
-                        },
-                        _=> unreachable!()
+                        Node::Class(_, arguments, _, _) => arguments.clone(),
+                        _ => unreachable!(),
                     },
-                    None => {let (start, end) = identifier.info(); return Err(InterpretError::InvalidCall(error(&self.expression, &start, &end, format!("class {} does not exist.", identifier.value()))))}
+                    None => {
+                        let (start, end) = identifier.info();
+                        return Err(InterpretError::InvalidCall(error(
+                            &self.expression,
+                            start,
+                            end,
+                            format!("class {} does not exist.", identifier.value()),
+                        )));
+                    }
                 };
                 if fields.len() != arguments.len() {
-                    return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected {} arguments, got {}.\n{:?}", arguments.len(), fields.len(), fields))))
+                    return Err(InterpretError::InvalidCall(error(
+                        &self.expression,
+                        *start,
+                        *end,
+                        format!(
+                            "expected {} arguments, got {}.\n{:?}",
+                            arguments.len(),
+                            fields.len(),
+                            fields
+                        ),
+                    )));
                 }
                 for (arguments, field) in arguments.iter().zip(fields.iter()) {
                     objects.insert(arguments.value(), self.evaluate(field)?);
                 }
-                self.variables.set(identifier.value(), Flow::Value(Value::Object(objects.clone())));
-                Ok(Flow::Value(Value::Object(objects)))
+                let maximum = *self.objects.keys().max().unwrap_or(&0) + 1;
+                if !self.variables.is_empty() {
+                    let length = self.variables.len() - 1;
+                    self.variables[length].insert(identifier.value(), Flow::Value(Value::Object(maximum)));
+                    self.objects.insert(maximum, objects.clone());
+                    return Ok(Flow::Value(Value::Object(maximum)))
+                }
+                let mut hashmap = HashMap::new();
+                hashmap.insert(identifier.value(), Flow::Value(Value::Object(maximum)));
+                self.variables.push(hashmap);
+                self.objects.insert(maximum, objects.clone());
+                Ok(Flow::Value(Value::Object(maximum)))
             }
-            Node::Object(identifier, attribute, _, _) => {
+            Node::AttributeCall(identifier, attribute, _, _) => {
                 let evaluated = self.evaluate(identifier)?;
                 match evaluated {
-                    Flow::Value(Value::Object(attributes)) => match attributes.get(&attribute.value()) {
-                        Some(flow) => Ok(flow.clone()),
-                        None => {let (start, end) = attribute.info(); Err(InterpretError::InvalidCall(error(&self.expression, &start, &end,format!("'{}' does not have attribute '{}'.", identifier.value(), attribute.value()))))}
-                    },
-                    _=> {let (start, end) = identifier.info(); Err(InterpretError::InvalidCall(error(&self.expression, &start, &end, format!("{} does not have attributes.", evaluated.type_name()))))}
+                    Flow::Value(Value::Object(id)) => {
+                        match self.objects.get_mut(&id).unwrap().get(&attribute.value()) {
+                            Some(flow) => Ok(flow.clone()),
+                            None => {
+                                let (start, end) = attribute.info();
+                                Err(InterpretError::InvalidCall(error(
+                                    &self.expression,
+                                    start,
+                                    end,
+                                    format!(
+                                        "object '{}' does not have attribute '{}'.",
+                                        identifier.value(),
+                                        attribute.value()
+                                    ),
+                                )))
+                            }
+                        }
+                    }
+                    _ => {
+                        let (start, end) = identifier.info();
+                        Err(InterpretError::InvalidCall(error(
+                            &self.expression,
+                            start,
+                            end,
+                            format!("{} does not have attributes.", evaluated.type_name()),
+                        )))
+                    }
                 }
             }
             Node::Methods(identifier, methods, _, _) => {
                 if !self.classes.contains_key(&identifier.value()) {
-                    let (start, end) = identifier.info(); return Err(InterpretError::InvalidVariable(error(&self.expression, &start, &end, format!("class '{}' does not exist.", identifier.value()))))
+                    let (start, end) = identifier.info();
+                    return Err(InterpretError::InvalidVariable(error(
+                        &self.expression,
+                        start,
+                        end,
+                        format!("class '{}' does not exist.", identifier.value()),
+                    )));
                 }
                 for method in methods {
                     self.evaluate(method)?;
@@ -327,58 +534,109 @@ impl Interpret {
         }
     }
 
-    fn recursive_append(&mut self, identifier: &Node, indices: &mut Vec<Node>, victim: Node) -> Result<(Vec<Node>, String), InterpretError> {
+    fn recursive_append(
+        &mut self,
+        identifier: &Node,
+        indices: &mut Vec<Node>,
+        victim: Node,
+    ) -> Result<(Vec<Node>, String), InterpretError> {
         match &identifier {
             Node::Index(identifier, index, _, _) => {
                 indices.push(*index.clone());
                 self.recursive_append(identifier, indices, victim)
-            },
+            }
             Node::Identifier(string_identifier, _, _) => {
                 let original = match self.evaluate(identifier)? {
                     Flow::Value(Value::List(list)) => convert(list),
-                    _=> unreachable!()
+                    _ => unreachable!(),
                 };
                 indices.reverse();
-                Ok((self.append_original_vec(original, indices, victim)?, string_identifier.clone()))
-            },
-            _=> unreachable!()
+                Ok((
+                    self.append_original_vec(original, indices, victim)?,
+                    string_identifier.clone(),
+                ))
+            }
+            _ => unreachable!(),
         }
     }
 
-    fn recursive_pop(&mut self, identifier: Node, indices: &mut Vec<Node>) -> Result<((Option<Node>, Vec<Node>), String), InterpretError> {
+    fn recursive_pop(
+        &mut self,
+        identifier: Node,
+        indices: &mut Vec<Node>,
+    ) -> Result<((Option<Node>, Vec<Node>), String), InterpretError> {
         match &identifier {
             Node::Index(identifier, index, _, _) => {
                 indices.push(*index.clone());
                 self.recursive_pop(*identifier.clone(), indices)
-            },
+            }
             Node::Identifier(string_identifier, _, _) => {
                 let original = match self.evaluate(&identifier)? {
                     Flow::Value(Value::List(list)) => convert(list),
-                    _=> unreachable!()
+                    _ => unreachable!(),
                 };
                 indices.reverse();
-                Ok((self.pop_original_vec(original, indices)?, string_identifier.clone()))
-            },
-            _=> {let (start, end) = identifier.info(); Err(InterpretError::InvalidCall(error(&self.expression.clone(), &start, &end, format!("{} does not have attributes.", self.evaluate(&identifier)?.type_name()))))}
+                Ok((
+                    self.pop_original_vec(original, indices)?,
+                    string_identifier.clone(),
+                ))
+            }
+            _ => {
+                let (start, end) = identifier.info();
+                Err(InterpretError::InvalidCall(error(
+                    &self.expression.clone(),
+                    start,
+                    end,
+                    format!(
+                        "{} does not have attributes.",
+                        self.evaluate(&identifier)?.type_name()
+                    ),
+                )))
+            }
         }
     }
-    fn pop_original_vec(&mut self, mut original: Vec<Node>, indices: &Vec<Node>) -> Result<(Option<Node>, Vec<Node>), InterpretError> {
+    fn pop_original_vec(
+        &mut self,
+        mut original: Vec<Node>,
+        indices: &Vec<Node>,
+    ) -> Result<(Option<Node>, Vec<Node>), InterpretError> {
         let mut indexed = &mut original;
         for index in indices {
             let usize_index = self.get_usize_index(index)?;
             indexed = match indexed.get_mut(usize_index) {
                 Some(some) => match some {
                     Node::List(list, _, _) => list,
-                    _=> unreachable!()
+                    _ => unreachable!(),
                 },
-                None => {let (start, end) = &index.info(); let maximum = if !original.is_empty() {(original.len() - 1).to_string()} else {"list is empty".to_string()}; return Err(InterpretError::InvalidCall(error(&self.expression, &(start - 1), &(end + 1), format!("index {} out of range. maximum index: {}.", usize_index, maximum))))}
+                None => {
+                    let (start, end) = &index.info();
+                    let maximum = if !original.is_empty() {
+                        (original.len() - 1).to_string()
+                    } else {
+                        "list is empty".to_string()
+                    };
+                    return Err(InterpretError::InvalidCall(error(
+                        &self.expression,
+                        start - 1,
+                        end + 1,
+                        format!(
+                            "index {} out of range. maximum index: {}.",
+                            usize_index, maximum
+                        ),
+                    )));
+                }
             }
         }
         let popped = indexed.pop();
         Ok((popped, original))
     }
 
-    fn append_original_vec(&mut self, mut original: Vec<Node>, indices: &[Node], victim: Node) -> Result<Vec<Node>, InterpretError> {
+    fn append_original_vec(
+        &mut self,
+        mut original: Vec<Node>,
+        indices: &[Node],
+        victim: Node,
+    ) -> Result<Vec<Node>, InterpretError> {
         let mut indexed = &mut original;
         let (last_index, indices) = indices.split_last().unwrap();
         let last_usize_index = self.get_usize_index(last_index)?;
@@ -387,15 +645,42 @@ impl Interpret {
             let fallback = indexed[usize_index].clone();
             indexed = match &mut indexed[usize_index] {
                 Node::List(list, _, _) => list,
-                _=> {let (start, end) = &last_index.info(); return Err(InterpretError::InvalidCall(error(&self.expression.clone(), &(start - 1), &(end + 1), format!("you can not index from {}.", self.evaluate(&fallback)?.type_name()))))}
+                _ => {
+                    let (start, end) = &last_index.info();
+                    return Err(InterpretError::InvalidCall(error(
+                        &self.expression.clone(),
+                        start - 1,
+                        end + 1,
+                        format!(
+                            "you can not index from {}.",
+                            self.evaluate(&fallback)?.type_name()
+                        ),
+                    )));
+                }
             };
         }
         let mut true_victim: Vec<Node> = match indexed.get(last_usize_index) {
             Some(some) => match some {
                 Node::List(list, _, _) => list.clone(),
-                _=> unreachable!()
+                _ => unreachable!(),
             },
-            None => {let (start, end) = &last_index.info(); let maximum = if !original.is_empty() {(original.len() - 1).to_string()} else {"list is empty".to_string()}; return Err(InterpretError::InvalidCall(error(&self.expression, &(start - 1), &(end + 1), format!("index {} out of range. maximum index: {}.", last_usize_index, maximum))))}
+            None => {
+                let (start, end) = &last_index.info();
+                let maximum = if !original.is_empty() {
+                    (original.len() - 1).to_string()
+                } else {
+                    "list is empty".to_string()
+                };
+                return Err(InterpretError::InvalidCall(error(
+                    &self.expression,
+                    start - 1,
+                    end + 1,
+                    format!(
+                        "index {} out of range. maximum index: {}.",
+                        last_usize_index, maximum
+                    ),
+                )));
+            }
         };
         true_victim.push(victim);
         indexed[last_usize_index] = Node::List(true_victim.clone(), 0, 0);
@@ -404,22 +689,38 @@ impl Interpret {
 
     fn get_usize_index(&mut self, last_index: &Node) -> Result<usize, InterpretError> {
         match self.evaluate(last_index)? {
-            Flow::Value(Value::Number(number)) => {let (start, end) = &last_index.info();
+            Flow::Value(Value::Number(number)) => {
+                let (start, end) = &last_index.info();
                 Ok(format_to_usize(number, &self.expression, start, end)?)
-            },
-            _=> unreachable!()
+            }
+            _ => unreachable!(),
         }
     }
 }
 
-fn format_to_usize(victim: f64, expression: &str, start: &usize, end: &usize) -> Result<usize, InterpretError> {
+fn format_to_usize(
+    victim: f64,
+    expression: &str,
+    start: &usize,
+    end: &usize,
+) -> Result<usize, InterpretError> {
     if victim.fract() != 0.0 {
         {
-            Err(InterpretError::InvalidVariable(error(expression, start, end, format!("float indexes like '{victim}' are not allowed."))))
+            Err(InterpretError::InvalidVariable(error(
+                expression,
+                *start,
+                *end,
+                format!("float indexes like '{victim}' are not allowed."),
+            )))
         }
     } else if victim < 0.0 {
         {
-            Err(InterpretError::InvalidVariable(error(expression, start, end, String::from("indexes can not be negative."))))
+            Err(InterpretError::InvalidVariable(error(
+                expression,
+                *start,
+                *end,
+                String::from("indexes can not be negative."),
+            )))
         }
     } else {
         Ok(victim as usize)
@@ -436,39 +737,22 @@ fn convert(list: Vec<Flow>) -> Vec<Node> {
                 Value::String(string) => converted.push(Node::String(string, 0, 0)),
                 Value::List(list) => converted.push(Node::List(convert(list), 0, 0)),
                 Nothing => converted.push(Node::Nothing(0, 0)),
-                _ => unreachable!()
-            }
-            _ => unreachable!()
+                _ => unreachable!(),
+            },
+            _ => unreachable!(),
         }
     }
     converted
 }
 
-fn resolve_variable(variables: &Scope, variable: &str) -> Result<Flow, InterpretError> {
-    if let Some(value) = variables.get(variable.parse().unwrap()) {
-        Ok(value.clone())
+fn resolve_variable(variables: &[HashMap<String, Flow>], variable: &str) -> Result<Flow, InterpretError> {
+    if variables.is_empty() {
+        return Err(InterpretError::InvalidVariable(format!("ERROR: variable '{variable}' does not exist.\nif stuck, try to input in one line.\nexample: x = 5 y = x x * y")))
     }
-    else {
-        Err(InterpretError::InvalidVariable(format!("ERROR: variable '{variable}' does not exist.\nif stuck, try to input in one line.\nexample: x = 5 y = x x * y")))
-    }
-}
-
-#[derive(Debug)]
-#[derive(Clone)]
-struct Scope {
-    local: HashMap<String, Flow>,
-    parent: HashMap<String, Flow>,
-}
-
-impl Scope {
-    fn get(&self, target: String) -> Option<Flow> {
-        match self.local.get(&target) {
-            Some(value) => Some(value.clone()),
-            None => self.parent.get(&target).cloned()
+    for scope in variables.iter().rev() {
+        if let Some(flow) = scope.get(variable) {
+            return Ok(flow.clone())
         }
     }
-
-    fn set(&mut self, target: String, value: Flow) {
-        self.local.insert(target, value);
-    }
+    Err(InterpretError::InvalidVariable(format!("ERROR: variable '{variable}' does not exist.\nif stuck, try to input in one line.\nexample: x = 5 y = x x * y")))
 }

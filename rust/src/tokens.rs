@@ -13,6 +13,7 @@ pub enum Token {
     CloseBracket(usize, usize),
     Comma(usize, usize),
     Dot(usize, usize),
+    For(usize, usize),
     Plus(usize, usize),
     Minus(usize, usize),
     Multiply(usize, usize),
@@ -20,7 +21,7 @@ pub enum Token {
     Assign(usize, usize),
     Greater(usize, usize),
     Less(usize, usize),
-    Equal(usize,usize),
+    Equal(usize, usize),
     GreaterEqual(usize, usize),
     LessEqual(usize, usize),
     NotEqual(usize, usize),
@@ -52,6 +53,7 @@ impl Token {
             Token::CloseBracket(start, end) => (*start, *end),
             Token::Comma(start, end) => (*start, *end),
             Token::Dot(start, end) => (*start, *end),
+            Token::For(start, end) => (*start, *end),
             Token::Plus(start, end) => (*start, *end),
             Token::Minus(start, end) => (*start, *end),
             Token::Multiply(start, end) => (*start, *end),
@@ -78,7 +80,7 @@ impl Token {
 
     pub fn value(&self) -> String {
         match self {
-            Token::Number(value, _ ,_) => value.to_string(),
+            Token::Number(value, _, _) => value.to_string(),
             Token::Identifier(value, _, _) => value.clone(),
             Token::String(value, _, _) => value.clone(),
             Token::Bool(value, _, _) => value.to_string(),
@@ -91,6 +93,7 @@ impl Token {
             Token::CloseBracket(_, _) => String::from("]"),
             Token::Comma(_, _) => String::from(","),
             Token::Dot(_, _) => String::from("."),
+            Token::For(_, _) => String::from("for"),
             Token::Plus(_, _) => String::from("+"),
             Token::Minus(_, _) => String::from("-"),
             Token::Multiply(_, _) => String::from("*"),

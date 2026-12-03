@@ -27,23 +27,23 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                     }
                     tokens.push(Token::Assign(index, index + 1))
                 }
-            },
+            }
             '>' => {
                 if let Some(&(_, character)) = characters.peek() {
                     if character == '=' {
                         characters.next();
                         tokens.push(Token::GreaterEqual(index, index + 2));
-                        continue
+                        continue;
                     }
                     tokens.push(Token::Greater(index, index + 1));
                 }
-            },
+            }
             '<' => {
                 if let Some(&(_, character)) = characters.peek() {
                     if character == '=' {
                         characters.next();
                         tokens.push(Token::LessEqual(index, index + 2));
-                        continue
+                        continue;
                     }
                     tokens.push(Token::Less(index, index + 1));
                 }
@@ -55,7 +55,12 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                         tokens.push(Token::NotEqual(index, index + 2));
                         continue;
                     }
-                    return Err(LexError::UnexpectedSymbol(error(expression, &index, &(index  + 1), String::from("unexpected '!'."))))
+                    return Err(LexError::UnexpectedSymbol(error(
+                        expression,
+                        index,
+                        index + 1,
+                        String::from("unexpected '!'."),
+                    )));
                 }
             }
             character if character.is_whitespace() => continue,
@@ -66,17 +71,28 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                     if character.is_ascii_digit() || character == '.' {
                         number.push(character);
                         characters.next();
-                    }
-                    else {
+                    } else {
                         break;
                     }
                 }
                 if number.ends_with('.') {
-                    return Err(LexError::InvalidNumber(error(expression, &index, &(index + number.len()), format!("unexpected end of number '{number}'."))));
+                    return Err(LexError::InvalidNumber(error(
+                        expression,
+                        index,
+                        index + number.len(),
+                        format!("unexpected end of number '{number}'."),
+                    )));
                 }
                 let num: f64 = match number.parse() {
                     Ok(number) => number,
-                    Err(_) => return Err(LexError::InvalidNumber(error(expression, &index, &(index + number.len()), format!("unexpected '.' in number '{number}'."))))
+                    Err(_) => {
+                        return Err(LexError::InvalidNumber(error(
+                            expression,
+                            index,
+                            index + number.len(),
+                            format!("unexpected '.' in number '{number}'."),
+                        )));
+                    }
                 };
                 tokens.push(Token::Number(num, index, index + number.len()))
             }
@@ -87,8 +103,7 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                     if character.is_alphanumeric() || character == '_' {
                         variable.push(character);
                         characters.next();
-                    }
-                    else {
+                    } else {
                         break;
                     }
                 }
@@ -107,7 +122,8 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                     "class" => tokens.push(Token::Class(index, index + 5)),
                     "nothing" => tokens.push(Token::Nothing(index, index + 7)),
                     "methods" => tokens.push(Token::Methods(index, index + 7)),
-                    _ => tokens.push(Token::Identifier(variable, index, length))
+                    "for" => tokens.push(Token::For(index, index + 3)),
+                    _ => tokens.push(Token::Identifier(variable, index, length)),
                 }
             }
             character if character == '"' => {
@@ -119,15 +135,14 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                         string.pop();
                         string.remove(0);
                         tokens.push(Token::String(string, index, index + 2));
-                        continue
+                        continue;
                     }
                 }
                 while let Some(&(_, character)) = characters.peek() {
                     if character != '"' {
                         string.push(character);
                         characters.next();
-                    }
-                    else {
+                    } else {
                         string.push('"');
                         characters.next();
                         break;
@@ -137,13 +152,24 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                 if string.ends_with('"') && string.starts_with('"') {
                     string.pop();
                     string.remove(0);
-                }
-                else {
-                    return Err(LexError::InvalidString(error(expression, &start, &end, String::from("invalid string."))))
+                } else {
+                    return Err(LexError::InvalidString(error(
+                        expression,
+                        start,
+                        end,
+                        String::from("invalid string."),
+                    )));
                 }
                 tokens.push(Token::String(string, start, end))
             }
-            _ => return Err(LexError::UnknownSymbol(error(expression, &index, &(index + 1), format!("'{character}' is invalid."))))
+            _ => {
+                return Err(LexError::UnknownSymbol(error(
+                    expression,
+                    index,
+                    index + 1,
+                    format!("'{character}' is invalid."),
+                )));
+            }
         }
     }
     Ok(tokens)

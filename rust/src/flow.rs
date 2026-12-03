@@ -1,9 +1,7 @@
-use std::collections::HashMap;
 use crate::errors::InterpretError;
 use crate::nodes::Node;
 
-#[derive(Clone, PartialEq)]
-#[derive(Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub enum Flow {
     Value(Value),
     Break,
@@ -11,10 +9,9 @@ pub enum Flow {
     Return(Option<Node>),
 }
 
-#[derive(Clone, PartialEq)]
-#[derive(Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub enum Value {
-    Object(HashMap<String, Flow>),
+    Object(usize),
     Number(f64),
     Bool(bool),
     String(String),
@@ -26,14 +23,20 @@ impl Flow {
     pub fn expect_number(&self) -> Result<f64, InterpretError> {
         match self {
             Flow::Value(Value::Number(value)) => Ok(*value),
-            _ => Err(InterpretError::UnexpectedValue(format!("ERROR: expected number, got {}.", self.type_name()))),
+            _ => Err(InterpretError::UnexpectedValue(format!(
+                "ERROR: expected number, got {}.",
+                self.type_name()
+            ))),
         }
     }
 
     pub fn expect_bool(&self) -> Result<bool, InterpretError> {
         match self {
             Flow::Value(Value::Bool(value)) => Ok(*value),
-            _ => Err(InterpretError::UnexpectedValue(format!("ERROR: expected number, got {}.", self.type_name()))),
+            _ => Err(InterpretError::UnexpectedValue(format!(
+                "ERROR: expected number, got {}.",
+                self.type_name()
+            ))),
         }
     }
 
@@ -88,11 +91,13 @@ impl Value {
             Value::String(value) => value.clone(),
             Value::Nothing => String::from("nothing"),
             Value::List(list) => {
-                let list: Vec<String> = list.iter().map(|x|
-                    match x {
+                let list: Vec<String> = list
+                    .iter()
+                    .map(|x| match x {
                         Flow::Value(Value::String(_)) => format!("\"{}\"", x.display()),
-                        _ => x.display()
-                    }).collect();
+                        _ => x.display(),
+                    })
+                    .collect();
                 format!("[{}]", list.join(", "))
             }
         }

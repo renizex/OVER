@@ -1,7 +1,5 @@
 [package]
-name = "untitled"
+name = "over"
 version = "0.1.0"
 edition = "2024"
-
-[dependencies]
-error = "0.1.9"
+default-run = "repl"
