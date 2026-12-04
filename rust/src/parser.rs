@@ -2,6 +2,7 @@ use crate::errors::{ParseError, error};
 use crate::nodes::Node;
 use crate::tokens::Token;
 use std::fmt::Write as FmtWrite;
+use crate::tokens::Token::{Divide, MultiplyAssign, Plus, PlusAssign};
 
 struct Parser {
     tokens: Vec<Token>,
@@ -115,15 +116,6 @@ impl Parser {
             )));
         }
         let condition: Node = self.parse_statement()?;
-        if self.current().is_none() {
-            let (start, end) = condition.info();
-            return Err(ParseError::UnexpectedEndOfInput(error(
-                &self.expression,
-                start,
-                end + 1,
-                String::from("unclosed brace inside of 'if' statement."),
-            )));
-        }
         let body: Node = self.parse_block()?;
         if self.optional(&["else"]).is_some() {
             self.advance();
@@ -156,20 +148,11 @@ impl Parser {
                 start,
                 self.current_index + 5,
                 String::from(
-                    "expected expression, got nothing.\n    try: x = 5 while x < 100 {x = x + 5}",
+                    "expected expression, got nothing.\n    try: x = 5 while x < 100 {x = x + 5} print(x)",
                 ),
             )));
         }
         let condition: Node = self.parse_statement()?;
-        if self.current().is_none() {
-            let (start, end) = condition.info();
-            return Err(ParseError::UnexpectedEndOfInput(error(
-                &self.expression,
-                start,
-                end + 2,
-                String::from("unclosed brace inside of 'while' statement."),
-            )));
-        }
         let body: Node = self.parse_block()?;
         if self.optional(&["else"]).is_some() {
             self.advance();
@@ -346,7 +329,7 @@ impl Parser {
 
     fn parse_assignment(&mut self) -> Result<Node, ParseError> {
         let mut left = self.parse_comparison()?;
-        if self.optional(&["="]).is_some() {
+        if let Some(operator) = self.optional(&["=", "+=", "-=", "*=", "/="]) {
             let (start, _) = left.info();
             self.advance();
             let right = self.parse_comparison()?;
@@ -364,7 +347,18 @@ impl Parser {
                 }?,
             };
             let (_, end) = right.info();
-            left = Node::Assignment(Box::new(variable), Box::new(right), start, end);
+            if matches!(operator, Token::Assign(_, _)) {
+                left = Node::Assignment(Box::new(variable), Box::new(right), start, end);
+            }
+            else {
+                match operator {
+                    PlusAssign(op_start, op_end) => left = Node::Assignment(Box::new(variable.clone()), Box::new(Node::Binary(Box::new(variable), Plus(op_start, op_end), Box::new(right))), start, end),
+                    Token::MinusAssign(op_start, op_end) => left = Node::Assignment(Box::new(variable.clone()), Box::new(Node::Binary(Box::new(variable), Token::Minus(op_start, op_end), Box::new(right))), start, end),
+                    MultiplyAssign(op_start, op_end) => left = Node::Assignment(Box::new(variable.clone()), Box::new(Node::Binary(Box::new(variable), Token::Multiply(op_start, op_end), Box::new(right))), start, end),
+                    Token::DivideAssign(op_start, op_end) => left = Node::Assignment(Box::new(variable.clone()), Box::new(Node::Binary(Box::new(variable), Divide(op_start, op_end), Box::new(right))), start, end),
+                    _ => unreachable!(),
+                }
+            }
         }
         Ok(left)
     }

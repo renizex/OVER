@@ -58,4 +58,5 @@ fn tests() {
     assert_eq!(run("class Hero{dmg hp} hero = Hero{20 100} hero.dmg = hero.dmg + 10 hero.dmg"), "30");
     assert_eq!(run("class Hero{dmg hp} hero = Hero{20 100} function func(hero, amount) {hero.dmg = hero.dmg + amount return hero.dmg} hero.func(10)"), "30");
     assert_eq!(run("class Hero{dmg hp} methods for Hero {heal(Hero, amount) {Hero.hp = Hero.hp + amount} buff(Hero, amount) {Hero.dmg = Hero.dmg + amount}} hero = Hero{20 100} hero.heal(50) hero.buff(20) hero.dmg + hero.hp"), "190");
+    assert_eq!(run("x = [1, 2, [3, 4, [5, 6]]] x[2] = [4, 5, 10, 20] x[2][3] = 67 x[0] + x[1] + x[2][0] + x[2][1] + x[2][2] + x[2][3]"), "89")
 }

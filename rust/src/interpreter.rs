@@ -619,8 +619,13 @@ impl Interpret {
                 _=> unreachable!()
             }
         }
-        indexed[usize_last] = victim;
-        Ok(original)
+        if indexed.get(usize_last).is_some() {
+            indexed[usize_last] = victim;
+            return Ok(original)
+        }
+        let (start, end) = last.info();
+        let maximum = if !original.is_empty() { (original.len() - 1).to_string() } else { "list is empty.".to_string()};
+        Err(InterpretError::InvalidCall(error(&self.expression, start - 1, end + 1, format!("index {} out of range. maximum index: {}.", usize_last, maximum))))
     }
 
     fn recursive_pop(
@@ -732,7 +737,7 @@ impl Interpret {
                 let maximum = if !original.is_empty() {
                     (original.len() - 1).to_string()
                 } else {
-                    "list is empty".to_string()
+                    "list is empty.".to_string()
                 };
                 return Err(InterpretError::InvalidCall(error(
                     &self.expression,

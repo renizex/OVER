@@ -1,15 +1,52 @@
 use crate::errors::{LexError, error};
 use crate::tokens::Token;
+use crate::tokens::Token::{DivideAssign, MultiplyAssign, PlusAssign};
 
 pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
     let mut tokens: Vec<Token> = Vec::new();
     let mut characters = expression.chars().enumerate().peekable();
     while let Some((index, character)) = characters.next() {
         match character {
-            '+' => tokens.push(Token::Plus(index, index + 1)),
-            '-' => tokens.push(Token::Minus(index, index + 1)),
-            '*' => tokens.push(Token::Multiply(index, index + 1)),
-            '/' => tokens.push(Token::Divide(index, index + 1)),
+            '+' => {
+                if let Some(&(_, character)) = characters.peek() {
+                    if character == '=' {
+                        characters.next();
+                        tokens.push(PlusAssign(index, index + 2));
+                        continue;
+                    }
+                    tokens.push(Token::Plus(index, index + 1));
+                }
+            },
+            '-' => {
+                if let Some(&(_, character)) = characters.peek() {
+                    if character == '=' {
+                        characters.next();
+                        tokens.push(Token::MinusAssign(index, index + 2));
+                        continue;
+                    }
+                    tokens.push(Token::Minus(index, index + 1));
+                }
+            },
+            '*' => {
+                if let Some(&(_, character)) = characters.peek() {
+                    if character == '=' {
+                        characters.next();
+                        tokens.push(MultiplyAssign(index, index + 2));
+                        continue;
+                    }
+                    tokens.push(Token::Multiply(index, index + 1));
+                }
+            },
+            '/' => {
+                if let Some(&(_, character)) = characters.peek() {
+                    if character == '=' {
+                        characters.next();
+                        tokens.push(DivideAssign(index, index + 2));
+                        continue;
+                    }
+                    tokens.push(Token::Divide(index, index + 1));
+                }
+            },
             '(' => tokens.push(Token::OpenParenthesis(index, index + 1)),
             ')' => tokens.push(Token::CloseParenthesis(index, index + 1)),
             '{' => tokens.push(Token::OpenBrace(index, index + 1)),
