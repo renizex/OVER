@@ -201,10 +201,8 @@ impl Parser {
         Ok(Node::Loop(Box::new(body), start, end))
     }
 
-    fn parse_function(
-        &mut self,
-    ) -> Result<Node, ParseError> {
-        let start= self.get_end();
+    fn parse_function(&mut self) -> Result<Node, ParseError> {
+        let start = self.get_end();
         let identifier: Node = self.parse_factor()?;
         if !matches!(identifier, Node::Identifier(_, _, _)) {
             let (start, end) = identifier.info();
@@ -329,7 +327,7 @@ impl Parser {
             Some(Token::Function(_, _)) => {
                 self.advance();
                 self.parse_function()
-            },
+            }
             Some(Token::Return(start, end)) => {
                 let (start, end) = (*start, *end);
                 self.advance();
@@ -353,7 +351,7 @@ impl Parser {
             self.advance();
             let right = self.parse_comparison()?;
             let variable = match left {
-                Node::AttributeCall(_, _, _, _) | Node::Identifier(_, _, _) => left,
+                Node::AttributeCall(_, _, _, _) | Node::Identifier(_, _, _) | Node::Index(_, _, _, _)=> left,
                 _ => {
                     let value = left.value();
                     let (start, end) = left.info();
