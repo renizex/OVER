@@ -281,6 +281,17 @@ impl Parser {
         Ok(Node::Methods(Box::new(class_name), methods, start, end))
     }
 
+    fn parse_for(&mut self) -> Result<Node, ParseError> {
+        let (start, _) = self.current().unwrap().info();
+        self.advance();
+        let variable = self.parse_factor()?;
+        self.consume(&["in"])?;
+        let iterable = self.parse_assignment()?;
+        let body = self.parse_block()?;
+        let end = self.get_end();
+        Ok(Node::For(Box::new(variable), Box::new(iterable), Box::new(body), start, end))
+    }
+
     fn parse_block(&mut self) -> Result<Node, ParseError> {
         self.consume(&["{"])?;
         let start = self.current_index;
@@ -323,6 +334,7 @@ impl Parser {
             }
             Some(Token::Class(_, _)) => self.parse_class(),
             Some(Token::Methods(_, _)) => self.parse_methods(),
+            Some(Token::For(_, _)) => self.parse_for(),
             _ => self.parse_assignment(),
         }
     }

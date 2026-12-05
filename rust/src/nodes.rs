@@ -25,6 +25,7 @@ pub enum Node {
     ClassCall(Box<Node>, Vec<Node>, usize, usize),
     AttributeCall(Box<Node>, Box<Node>, usize, usize),
     Methods(Box<Node>, Vec<Node>, usize, usize),
+    For(Box<Node>, Box<Node>, Box<Node>, usize, usize),
 }
 
 impl Node {
@@ -57,6 +58,7 @@ impl Node {
             Node::ClassCall(_, _, start, end) => (*start, *end),
             Node::AttributeCall(_, _, start, end) => (*start, *end),
             Node::Methods(_, _, start, end) => (*start, *end),
+            Node::For(_, _, _, start, end) => (*start, *end),
         }
     }
 
@@ -107,6 +109,7 @@ impl Node {
             Node::ClassCall(identifier, _, _, _) => identifier.value(),
             Node::AttributeCall(_, identifier, _, _) => identifier.value(),
             Node::Methods(identifier, _, _, _) => identifier.value(),
+            Node::For(identifier, _, _, _, _) => identifier.value(),
         }
     }
 }

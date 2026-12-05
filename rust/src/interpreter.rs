@@ -347,6 +347,9 @@ impl Interpret {
                         input.replace("\n", "").replace("\r", ""),
                     )));
                 }
+                if &identifier.value() == "str" {
+                    return Ok(Flow::Value(Value::String(self.evaluate(&arguments[0])?.display())));
+                }
                 match self.functions.get(&identifier.value()).cloned() {
                     Some(value) => match value {
                         Node::Function(_, parameters, body, _, _) => {
@@ -555,6 +558,42 @@ impl Interpret {
                 }
                 for method in methods {
                     self.evaluate(method)?;
+                }
+                Ok(Flow::Value(Nothing))
+            }
+            Node::For(variable, iterable, body, _, _) => {
+                match self.evaluate(iterable)? {
+                    Flow::Value(Value::List(list)) => {
+                        for value in list {
+                            let mut hashmap = HashMap::new();
+                            hashmap.insert(variable.value(), value.clone());
+                            self.variables.push(hashmap);
+                            let result = self.evaluate(body)?;
+                            self.variables.pop();
+                            if result.option_break() {
+                                break;
+                            }
+                            if result.option_continue() {
+                                continue;
+                            }
+                        }
+                    },
+                    Flow::Value(Value::String(string)) => {
+                        for char in string.chars() {
+                            let mut hashmap = HashMap::new();
+                            hashmap.insert(variable.value(), Flow::Value(Value::String(String::from(char))));
+                            self.variables.push(hashmap);
+                            let result = self.evaluate(body)?;
+                            self.variables.pop();
+                            if result.option_break() {
+                                break;
+                            }
+                            if result.option_continue() {
+                                continue;
+                            }
+                        }
+                    }
+                    _=> unreachable!()
                 }
                 Ok(Flow::Value(Nothing))
             }
