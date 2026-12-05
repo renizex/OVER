@@ -73,6 +73,9 @@ impl Interpret {
                 Ok(Flow::Value(Value::Bool(lessequal(a, b))))
             }
             Token::NotEqual(_, _) => Ok(Flow::Value(Value::Bool(!equal(left, right)?))),
+            Token::In(_, _) => {
+                Ok(Flow::Value(Value::Bool(is_in(left, right)?)))
+            }
             _ => {
                 let (value, (start, end)) = (node.value(), node.info());
                 Err(InterpretError::InvalidOperator(error(

@@ -77,3 +77,14 @@ pub fn greaterequal(a: f64, b: f64) -> bool {
 pub fn lessequal(a: f64, b: f64) -> bool {
     a <= b
 }
+
+pub fn is_in(a: Flow, b: Flow) -> Result<bool, InterpretError> {
+    match b {
+        Flow::Value(Value::List(list)) => Ok(list.contains(&a)),
+        Flow::Value(Value::String(string)) => {
+            let a = a.expect_string()?;
+            Ok(string.contains(&a))
+        },
+        _=> Err(InterpretError::InvalidType(format!("{} cannot be in {}", a.type_name(), b.type_name())))
+    }
+}

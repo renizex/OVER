@@ -365,7 +365,7 @@ impl Parser {
 
     fn parse_comparison(&mut self) -> Result<Node, ParseError> {
         let left = self.parse_expression()?;
-        if let Some(operator) = self.optional(&[">", "<", "==", ">=", "<=", "!="]) {
+        if let Some(operator) = self.optional(&[">", "<", "==", ">=", "<=", "!=", "in"]) {
             self.advance();
             let right = self.parse_expression()?;
             return Ok(Node::Binary(Box::new(left), operator, Box::new(right)));
@@ -423,10 +423,10 @@ impl Parser {
                     self.advance();
                     return Ok(Node::FunctionCall(Box::new(prefix), arguments, start, end));
                 }
-                arguments.push(self.parse_expression()?);
+                arguments.push(self.parse_comparison()?);
                 while self.optional(&[","]).is_some() {
                     self.advance();
-                    arguments.push(self.parse_expression()?);
+                    arguments.push(self.parse_comparison()?);
                 }
                 if !self.optional(&[")"]).is_some() {
                     self.consume(&[")"])?;

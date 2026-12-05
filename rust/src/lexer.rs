@@ -160,6 +160,7 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                     "nothing" => tokens.push(Token::Nothing(index, index + 7)),
                     "methods" => tokens.push(Token::Methods(index, index + 7)),
                     "for" => tokens.push(Token::For(index, index + 3)),
+                    "in" => tokens.push(Token::In(index, index + 2)),
                     _ => tokens.push(Token::Identifier(variable, index, length)),
                 }
             }

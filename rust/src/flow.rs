@@ -34,7 +34,17 @@ impl Flow {
         match self {
             Flow::Value(Value::Bool(value)) => Ok(*value),
             _ => Err(InterpretError::UnexpectedValue(format!(
-                "ERROR: expected number, got {}.",
+                "ERROR: expected bool, got {}.",
+                self.type_name()
+            ))),
+        }
+    }
+
+    pub fn expect_string(&self) -> Result<String, InterpretError> {
+        match self {
+            Flow::Value(Value::String(value)) => Ok(value.clone()),
+            _ => Err(InterpretError::UnexpectedValue(format!(
+                "ERROR: expected string, got {}.",
                 self.type_name()
             ))),
         }
