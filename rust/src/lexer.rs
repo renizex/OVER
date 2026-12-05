@@ -1,51 +1,44 @@
 use crate::errors::{LexError, error};
 use crate::tokens::Token;
 use crate::tokens::Token::{DivideAssign, MultiplyAssign, PlusAssign};
+use itertools::Itertools;
 
 pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
     let mut tokens: Vec<Token> = Vec::new();
-    let mut characters = expression.chars().enumerate().peekable();
+    let mut characters = expression.chars().enumerate().multipeek();
     while let Some((index, character)) = characters.next() {
         match character {
             '+' => {
-                if let Some(&(_, character)) = characters.peek() {
-                    if character == '=' {
-                        characters.next();
-                        tokens.push(PlusAssign(index, index + 2));
-                        continue;
+                if let Some(&(_, '=')) = characters.peek() {
+                    characters.next();
+                    tokens.push(PlusAssign(index, index + 2));
+                    continue;
                     }
-                    tokens.push(Token::Plus(index, index + 1));
-                }
+                tokens.push(Token::Plus(index, index + 1));
             },
             '-' => {
-                if let Some(&(_, character)) = characters.peek() {
-                    if character == '=' {
-                        characters.next();
-                        tokens.push(Token::MinusAssign(index, index + 2));
-                        continue;
-                    }
-                    tokens.push(Token::Minus(index, index + 1));
+                if let Some(&(_, '=')) = characters.peek() {
+                    characters.next();
+                    tokens.push(Token::MinusAssign(index, index + 2));
+                    continue;
                 }
+                tokens.push(Token::Minus(index, index + 1));
             },
             '*' => {
-                if let Some(&(_, character)) = characters.peek() {
-                    if character == '=' {
-                        characters.next();
-                        tokens.push(MultiplyAssign(index, index + 2));
-                        continue;
+                if let Some(&(_, '=')) = characters.peek() {
+                    characters.next();
+                    tokens.push(MultiplyAssign(index, index + 2));
+                    continue;
                     }
-                    tokens.push(Token::Multiply(index, index + 1));
-                }
+                tokens.push(Token::Multiply(index, index + 1));
             },
             '/' => {
-                if let Some(&(_, character)) = characters.peek() {
-                    if character == '=' {
-                        characters.next();
-                        tokens.push(DivideAssign(index, index + 2));
-                        continue;
-                    }
-                    tokens.push(Token::Divide(index, index + 1));
+                if let Some(&(_, '=')) = characters.peek() {
+                    characters.next();
+                    tokens.push(DivideAssign(index, index + 2));
+                    continue;
                 }
+                tokens.push(Token::Divide(index, index + 1));
             },
             '(' => tokens.push(Token::OpenParenthesis(index, index + 1)),
             ')' => tokens.push(Token::CloseParenthesis(index, index + 1)),
@@ -54,64 +47,74 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
             '[' => tokens.push(Token::OpenBracket(index, index + 1)),
             ']' => tokens.push(Token::CloseBracket(index, index + 1)),
             ',' => tokens.push(Token::Comma(index, index + 1)),
-            '.' => tokens.push(Token::Dot(index, index + 1)),
-            '=' => {
-                if let Some(&(_, character)) = characters.peek() {
-                    if character == '=' {
-                        characters.next();
-                        tokens.push(Token::Equal(index, index + 2));
-                        continue;
-                    }
-                    tokens.push(Token::Assign(index, index + 1))
+            '.' => {
+                if let Some(&(_, '.')) = characters.peek() {
+                    characters.next();
+                    tokens.push(Token::Range(index, index + 2));
+                    continue;
                 }
+                tokens.push(Token::Dot(index, index + 1))
+            },
+            '=' => {
+                if let Some(&(_, '=')) = characters.peek() {
+                    characters.next();
+                    tokens.push(Token::Equal(index, index + 2));
+                    continue;
+                }
+                tokens.push(Token::Assign(index, index + 1))
             }
             '>' => {
-                if let Some(&(_, character)) = characters.peek() {
-                    if character == '=' {
-                        characters.next();
-                        tokens.push(Token::GreaterEqual(index, index + 2));
-                        continue;
-                    }
-                    tokens.push(Token::Greater(index, index + 1));
+                if let Some(&(_, '=')) = characters.peek() {
+                    characters.next();
+                    tokens.push(Token::GreaterEqual(index, index + 2));
+                    continue;
                 }
+                tokens.push(Token::Greater(index, index + 1));
             }
             '<' => {
-                if let Some(&(_, character)) = characters.peek() {
-                    if character == '=' {
-                        characters.next();
-                        tokens.push(Token::LessEqual(index, index + 2));
-                        continue;
-                    }
-                    tokens.push(Token::Less(index, index + 1));
+                if let Some(&(_, '=')) = characters.peek() {
+                    characters.next();
+                    tokens.push(Token::LessEqual(index, index + 2));
+                    continue;
                 }
+                tokens.push(Token::Less(index, index + 1));
             }
             '!' => {
-                if let Some(&(_, character)) = characters.peek() {
-                    if character == '=' {
-                        characters.next();
-                        tokens.push(Token::NotEqual(index, index + 2));
-                        continue;
-                    }
-                    return Err(LexError::UnexpectedSymbol(error(
-                        expression,
-                        index,
-                        index + 1,
-                        String::from("unexpected '!'."),
-                    )));
+                if let Some(&(_, '=')) = characters.peek() {
+                    characters.next();
+                    tokens.push(Token::NotEqual(index, index + 2));
+                    continue;
                 }
+                return Err(LexError::UnexpectedSymbol(error(
+                    expression,
+                    index,
+                    index + 1,
+                    String::from("unexpected '!'."),
+                )));
             }
             character if character.is_whitespace() => continue,
             character if character.is_numeric() => {
-                let mut number: String = String::new();
+                let mut temp = false;
+                let mut number = String::new();
                 number.push(character);
                 while let Some(&(_, character)) = characters.peek() {
                     if character.is_ascii_digit() || character == '.' {
+                        if character == '.' && let Some(&(_, '.')) = characters.peek() {
+                            let number_f64 = number.parse::<f64>().unwrap();
+                            if let Some(&(_, '.')) = characters.peek() {
+                                return Err(LexError::UnexpectedSymbol(error(expression, index + 3, index + expression.chars().filter(|&c| c == '.').count() + 1, String::from("try '.' to make float or '..' to make range. '...' or above are not supported."))));
+                            }
+                            tokens.push(Token::Number(number_f64, index, index + number.len()));
+                            temp = true;
+                            break;
+                        }
                         number.push(character);
                         characters.next();
                     } else {
                         break;
                     }
                 }
+                if temp {continue}
                 if number.ends_with('.') {
                     return Err(LexError::InvalidNumber(error(
                         expression,
@@ -122,19 +125,17 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                 }
                 let num: f64 = match number.parse() {
                     Ok(number) => number,
-                    Err(_) => {
-                        return Err(LexError::InvalidNumber(error(
-                            expression,
-                            index,
-                            index + number.len(),
-                            format!("unexpected '.' in number '{number}'."),
-                        )));
-                    }
+                    Err(_) => return Err(LexError::InvalidNumber(error(
+                        expression,
+                        index,
+                        index + number.len(),
+                        format!("unexpected '.' in number '{number}'."),
+                    )))
                 };
                 tokens.push(Token::Number(num, index, index + number.len()))
             }
             character if character.is_alphanumeric() || character == '_' => {
-                let mut variable: String = String::new();
+                let mut variable = String::new();
                 variable.push(character);
                 while let Some(&(_, character)) = characters.peek() {
                     if character.is_alphanumeric() || character == '_' {

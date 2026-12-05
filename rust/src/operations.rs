@@ -56,6 +56,7 @@ pub fn equal(a: Flow, b: Flow) -> Result<bool, InterpretError> {
             (Value::String(a), Value::String(b)) => Ok(a == b),
             (Value::Bool(a), Value::Bool(b)) => Ok(a == b),
             (Value::Object(a), Value::Object(b)) => Ok(a == b),
+            (Value::List(a), Value::List(b)) => Ok(a == b),
             _ => Err(InterpretError::InvalidType(format!(
                 "ERROR: expected {}, got {}.",
                 a.type_name(),
@@ -70,11 +71,11 @@ pub fn equal(a: Flow, b: Flow) -> Result<bool, InterpretError> {
     }
 }
 
-pub fn greaterequal(a: f64, b: f64) -> bool {
+pub fn greater_equal(a: f64, b: f64) -> bool {
     a >= b
 }
 
-pub fn lessequal(a: f64, b: f64) -> bool {
+pub fn less_equal(a: f64, b: f64) -> bool {
     a <= b
 }
 
@@ -87,4 +88,21 @@ pub fn is_in(a: Flow, b: Flow) -> Result<bool, InterpretError> {
         },
         _=> Err(InterpretError::InvalidType(format!("{} cannot be in {}", a.type_name(), b.type_name())))
     }
+}
+
+pub fn range_exclusive(a: f64, b: f64) -> Result<Vec<Flow>, InterpretError> {
+    let mut vec = Vec::new();
+    let a = a as isize;
+    let b = b as isize;
+    if a < b {
+        for number in a..b {
+            vec.push(Flow::Value(Value::Number(number as f64)));
+        }
+        return Ok(vec);
+    }
+    for number in (b + 1)..=a {
+        vec.push(Flow::Value(Value::Number(number as f64)));
+    }
+    vec.reverse();
+    Ok(vec)
 }

@@ -65,16 +65,21 @@ impl Interpret {
             Token::GreaterEqual(_, _) => {
                 let a: f64 = left.expect_number()?;
                 let b: f64 = right.expect_number()?;
-                Ok(Flow::Value(Value::Bool(greaterequal(a, b))))
+                Ok(Flow::Value(Value::Bool(greater_equal(a, b))))
             }
             Token::LessEqual(_, _) => {
                 let a: f64 = left.expect_number()?;
                 let b: f64 = right.expect_number()?;
-                Ok(Flow::Value(Value::Bool(lessequal(a, b))))
+                Ok(Flow::Value(Value::Bool(less_equal(a, b))))
             }
             Token::NotEqual(_, _) => Ok(Flow::Value(Value::Bool(!equal(left, right)?))),
             Token::In(_, _) => {
                 Ok(Flow::Value(Value::Bool(is_in(left, right)?)))
+            },
+            Token::Range(_, _) => {
+                let a: f64 = left.expect_number()?;
+                let b: f64 = right.expect_number()?;
+                Ok(Flow::Value(Value::List(range_exclusive(a, b)?)))
             }
             _ => {
                 let (value, (start, end)) = (node.value(), node.info());
