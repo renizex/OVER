@@ -243,77 +243,10 @@ impl Interpret {
             }
             Node::FunctionCall(identifier, arguments, start, end) => {
                 if &identifier.value() == "append" {
-                    if arguments.len() != 2 {
-                        let (start, end) = identifier.info();
-                        return Err(InterpretError::InvalidCall(error(
-                            &self.expression,
-                            start,
-                            end,
-                            format!("expected 1 arguments, got {}.", arguments.len() - 1),
-                        )));
-                    }
-                    let mut god = arguments.clone();
-                    let argument = god.pop().unwrap();
-                    let (list, list_identifier) = match god.pop() {
-                        Some(node) => match node.clone() {
-                            Node::Identifier(identifier, _, _) => {
-                                let mut list = match self.evaluate(&node)? {
-                                    Flow::Value(Value::List(list)) => convert(list),
-                                    _ => unreachable!(),
-                                };
-                                list.push(argument);
-                                (list, identifier)
-                            }
-                            Node::Index(identifier, index, _, _) => {
-                                let mut indices = vec![*index];
-                                self.recursive_append(&identifier, &mut indices, argument)?
-                            }
-                            _ => {
-                                let (start, end) = identifier.info();
-                                return Err(InterpretError::InvalidCall(error(
-                                    &self.expression.clone(),
-                                    start,
-                                    end,
-                                    format!(
-                                        "{} does not have attributes.",
-                                        self.evaluate(&node)?.type_name()
-                                    ),
-                                )));
-                            }
-                        },
-                        _ => unreachable!(),
-                    };
-                    self.evaluate(&Node::Assignment(
-                        Box::new(Node::Identifier(list_identifier, 0, 0)),
-                        Box::new(Node::List(list, 0, 0)),
-                        0,
-                        0,
-                    ))?;
-                    return Ok(Flow::Value(Nothing));
+                    return self.builtin_append(arguments, identifier)
                 }
                 if &identifier.value() == "pop" {
-                    if arguments.len() > 1 {
-                        let (start, end) = identifier.info();
-                        return Err(InterpretError::InvalidCall(error(
-                            &self.expression,
-                            start,
-                            end,
-                            format!("expected 0 arguments, got {}.", arguments.len() - 1),
-                        )));
-                    }
-                    let ((popped, list), identifier) =
-                        { self.recursive_pop(&arguments[0], &mut Vec::new())? };
-                    let popped = match popped {
-                        Some(some) => self.evaluate(&some)?,
-                        None => Flow::Value(Nothing),
-                    };
-                    self.evaluate(&Node::Assignment(
-                        Box::new(Node::Identifier(identifier, 0, 0)),
-                        Box::new(Node::List(list, 0, 0)),
-                        0,
-                        0,
-                    ))?;
-                    return Ok(popped);
+                    return self.builtin_pop(arguments, identifier)
                 }
                 if &identifier.value() == "print" {
                     let mut formatted_output = Vec::new();
@@ -348,7 +281,19 @@ impl Interpret {
                     )));
                 }
                 if &identifier.value() == "str" {
-                    return Ok(Flow::Value(Value::String(self.evaluate(&arguments[0])?.display())));
+                    return match self.evaluate(&arguments[0])? {
+                        Flow::Value(Value::Object(id)) => {
+                            Ok(Flow::Value(Value::String(format!("{:?}", self.objects.get(&id).map_or_else(|| "nothing".to_string(), |obj| format!("{:?}", obj))))))
+                        },
+                        some => return Ok(Flow::Value(Value::String(some.display())))
+                    }
+                }
+                if &identifier.value() == "length" {
+                    return match self.evaluate(&arguments[0])? {
+                        Flow::Value(Value::String(string)) => Ok(Flow::Value(Value::Number(string.chars().count() as f64))),
+                        Flow::Value(Value::List(list)) => Ok(Flow::Value(Value::Number(list.len() as f64))),
+                        some => Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("{} does not support length method.", some.type_name()))))
+                    }
                 }
                 match self.functions.get(&identifier.value()).cloned() {
                     Some(value) => match value {
@@ -600,6 +545,152 @@ impl Interpret {
         }
     }
 
+    fn builtin_pop(&mut self, arguments: &[Node], identifier: &Node) -> Result<Flow, InterpretError> {
+        if arguments.len() > 1 {
+            let (start, end) = identifier.info();
+            return Err(InterpretError::InvalidCall(error(
+                &self.expression,
+                start,
+                end,
+                format!("expected 0 arguments, got {}.", arguments.len() - 1),
+            )));
+        }
+        let ((popped, list), identifier) =
+            { self.recursive_pop(&arguments[0], &mut Vec::new())? };
+        let popped = match popped {
+            Some(some) => self.evaluate(&some)?,
+            None => Flow::Value(Nothing),
+        };
+        self.evaluate(&Node::Assignment(
+            Box::new(Node::Identifier(identifier, 0, 0)),
+            Box::new(Node::List(list, 0, 0)),
+            0,
+            0,
+        ))?;
+        Ok(popped)
+    }
+
+    fn recursive_pop(
+        &mut self,
+        identifier: &Node,
+        indices: &mut Vec<Node>,
+    ) -> Result<((Option<Node>, Vec<Node>), String), InterpretError> {
+        match &identifier {
+            Node::Index(identifier, index, _, _) => {
+                indices.push(*index.clone());
+                self.recursive_pop(identifier, indices)
+            }
+            Node::Identifier(string_identifier, _, _) => {
+                let original = match self.evaluate(identifier)? {
+                    Flow::Value(Value::List(list)) => convert(list),
+                    _ => unreachable!(),
+                };
+                indices.reverse();
+                Ok((
+                    self.pop_original_vec(original, indices)?,
+                    string_identifier.clone(),
+                ))
+            }
+            _ => {
+                let (start, end) = identifier.info();
+                Err(InterpretError::InvalidCall(error(
+                    &self.expression.clone(),
+                    start,
+                    end,
+                    format!(
+                        "{} does not have attributes.",
+                        self.evaluate(identifier)?.type_name()
+                    ),
+                )))
+            }
+        }
+    }
+    fn pop_original_vec(
+        &mut self,
+        mut original: Vec<Node>,
+        indices: &Vec<Node>,
+    ) -> Result<(Option<Node>, Vec<Node>), InterpretError> {
+        let mut indexed = &mut original;
+        for index in indices {
+            let usize_index = self.get_usize_index(index)?;
+            indexed = match indexed.get_mut(usize_index) {
+                Some(some) => match some {
+                    Node::List(list, _, _) => list,
+                    _ => unreachable!(),
+                },
+                None => {
+                    let (start, end) = &index.info();
+                    let maximum = if !original.is_empty() {
+                        (original.len() - 1).to_string()
+                    } else {
+                        "list is empty".to_string()
+                    };
+                    return Err(InterpretError::InvalidCall(error(
+                        &self.expression,
+                        start - 1,
+                        end + 1,
+                        format!(
+                            "index {} out of range. maximum index: {}.",
+                            usize_index, maximum
+                        ),
+                    )));
+                }
+            }
+        }
+        let popped = indexed.pop();
+        Ok((popped, original))
+    }
+
+    fn builtin_append(&mut self, arguments: &[Node], identifier: &Node) -> Result<Flow, InterpretError> {
+        if arguments.len() != 2 {
+            let (start, end) = identifier.info();
+            return Err(InterpretError::InvalidCall(error(
+                &self.expression,
+                start,
+                end,
+                format!("expected 1 arguments, got {}.", arguments.len() - 1),
+            )));
+        }
+        let mut god = arguments.to_owned();
+        let argument = god.pop().unwrap();
+        let (list, list_identifier) = match god.pop() {
+            Some(node) => match node.clone() {
+                Node::Identifier(identifier, _, _) => {
+                    let mut list = match self.evaluate(&node)? {
+                        Flow::Value(Value::List(list)) => convert(list),
+                        _ => unreachable!(),
+                    };
+                    list.push(argument);
+                    (list, identifier)
+                }
+                Node::Index(identifier, index, _, _) => {
+                    let mut indices = vec![*index];
+                    self.recursive_append(&identifier, &mut indices, argument)?
+                }
+                _ => {
+                    let (start, end) = identifier.info();
+                    return Err(InterpretError::InvalidCall(error(
+                        &self.expression.clone(),
+                        start,
+                        end,
+                        format!(
+                            "{} does not have attributes.",
+                            self.evaluate(&node)?.type_name()
+                        ),
+                    )));
+                }
+            },
+            _ => unreachable!(),
+        };
+        self.evaluate(&Node::Assignment(
+            Box::new(Node::Identifier(list_identifier, 0, 0)),
+            Box::new(Node::List(list, 0, 0)),
+            0,
+            0,
+        ))?;
+        Ok(Flow::Value(Nothing))
+    }
+
     fn recursive_append(
         &mut self,
         identifier: &Node,
@@ -673,77 +764,6 @@ impl Interpret {
         let (start, end) = last.info();
         let maximum = if !original.is_empty() { (original.len() - 1).to_string() } else { "list is empty.".to_string()};
         Err(InterpretError::InvalidCall(error(&self.expression, start - 1, end + 1, format!("index {} out of range. maximum index: {}.", usize_last, maximum))))
-    }
-
-    fn recursive_pop(
-        &mut self,
-        identifier: &Node,
-        indices: &mut Vec<Node>,
-    ) -> Result<((Option<Node>, Vec<Node>), String), InterpretError> {
-        match &identifier {
-            Node::Index(identifier, index, _, _) => {
-                indices.push(*index.clone());
-                self.recursive_pop(identifier, indices)
-            }
-            Node::Identifier(string_identifier, _, _) => {
-                let original = match self.evaluate(identifier)? {
-                    Flow::Value(Value::List(list)) => convert(list),
-                    _ => unreachable!(),
-                };
-                indices.reverse();
-                Ok((
-                    self.pop_original_vec(original, indices)?,
-                    string_identifier.clone(),
-                ))
-            }
-            _ => {
-                let (start, end) = identifier.info();
-                Err(InterpretError::InvalidCall(error(
-                    &self.expression.clone(),
-                    start,
-                    end,
-                    format!(
-                        "{} does not have attributes.",
-                        self.evaluate(identifier)?.type_name()
-                    ),
-                )))
-            }
-        }
-    }
-    fn pop_original_vec(
-        &mut self,
-        mut original: Vec<Node>,
-        indices: &Vec<Node>,
-    ) -> Result<(Option<Node>, Vec<Node>), InterpretError> {
-        let mut indexed = &mut original;
-        for index in indices {
-            let usize_index = self.get_usize_index(index)?;
-            indexed = match indexed.get_mut(usize_index) {
-                Some(some) => match some {
-                    Node::List(list, _, _) => list,
-                    _ => unreachable!(),
-                },
-                None => {
-                    let (start, end) = &index.info();
-                    let maximum = if !original.is_empty() {
-                        (original.len() - 1).to_string()
-                    } else {
-                        "list is empty".to_string()
-                    };
-                    return Err(InterpretError::InvalidCall(error(
-                        &self.expression,
-                        start - 1,
-                        end + 1,
-                        format!(
-                            "index {} out of range. maximum index: {}.",
-                            usize_index, maximum
-                        ),
-                    )));
-                }
-            }
-        }
-        let popped = indexed.pop();
-        Ok((popped, original))
     }
 
     fn append_original_vec(

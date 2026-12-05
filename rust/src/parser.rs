@@ -119,7 +119,7 @@ impl Parser {
         let body: Node = self.parse_block()?;
         if self.optional(&["else"]).is_some() {
             self.advance();
-            let elsebody = self.parse_block()?;
+            let elsebody = if self.optional(&["if"]).is_some() {self.parse_if()?} else {self.parse_block()?};
             let end = self.get_end();
             return Ok(Node::If(
                 Box::new(condition),
