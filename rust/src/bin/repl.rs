@@ -3,6 +3,8 @@ use over::*;
 use std::io::{self, Write};
 
 fn main() {
+    let random = include_str!("/home/renizex/projects/OVER/rust/std/random.over");
+    let standard = include_str!("/home/renizex/projects/OVER/rust/std/standard.over");
     let mut expression: String = String::new();
     let mut debug: bool = false;
     println!("OVER\n");
@@ -24,6 +26,7 @@ fn main() {
             debug = false;
             continue;
         }
+        let expression = random.to_owned() + standard + &*expression;
         let tokens = match lexer::lex(&expression) {
             Ok(tokens) => tokens,
             Err(error) => {

@@ -301,13 +301,6 @@ impl Interpret {
                         some => return Ok(Flow::Value(Value::String(some.display())))
                     }
                 }
-                if &identifier.value() == "length" {
-                    return match self.evaluate(&arguments[0])? {
-                        Flow::Value(Value::String(string)) => Ok(Flow::Value(Value::Number(string.chars().count() as f64))),
-                        Flow::Value(Value::List(list)) => Ok(Flow::Value(Value::Number(list.len() as f64))),
-                        some => Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("{} does not support length method.", some.type_name()))))
-                    }
-                }
                 if &identifier.value() == "system_time" {
                     return Ok(Flow::Value(Value::Number(SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as f64)))
                 }
@@ -542,6 +535,9 @@ impl Interpret {
                             if result.option_continue() {
                                 continue;
                             }
+                            if result.option_return() {
+                                return Ok(result);
+                            }
                         }
                     },
                     Flow::Value(Value::String(string)) => {
@@ -561,8 +557,32 @@ impl Interpret {
                             if result.option_continue() {
                                 continue;
                             }
+                            if result.option_return() {
+                                return Ok(result);
+                            }
                         }
-                    }
+                    },
+                    Flow::Value(Value::Object(id)) => {
+                        let object: HashMap<String, Flow> = self.objects.get(&id).unwrap().clone();
+                        for (name, attribute) in object {
+                            if self.variables.is_empty() {
+                                self.variables.push(HashMap::new());
+                            }
+                            self.variables[length].insert(variable.value(), attribute);
+                            let result = self.evaluate(body)?;
+                            self.objects.get_mut(&id).unwrap().insert(name, self.variables[length].get(&variable.value()).unwrap().clone());
+                            self.variables[length].remove(&variable.value());
+                            if result.option_break() {
+                                break;
+                            }
+                            if result.option_continue() {
+                                continue;
+                            }
+                            if result.option_return() {
+                                return Ok(result);
+                            }
+                        };
+                    },
                     _=> unreachable!()
                 }
                 Ok(Flow::Value(Nothing))
