@@ -9,6 +9,7 @@ pub enum Node {
     Nothing(usize, usize),
     List(Vec<Node>, usize, usize),
     Binary(Box<Node>, Token, Box<Node>),
+    Not(Box<Node>, usize, usize),
     UnaryMinus(Box<Node>),
     Assignment(Box<Node>, Box<Node>, usize, usize),
     If(Box<Node>, Box<Node>, Option<Box<Node>>, usize, usize),
@@ -42,6 +43,7 @@ impl Node {
                 let (_, end) = end_node.info();
                 (start, end)
             }
+            Node::Not(_, start, end) => (*start, *end),
             Node::UnaryMinus(node) => node.info(),
             Node::Assignment(_, _, start, end) => (*start, *end),
             Node::If(_, _, _, start, end) => (*start, *end),
@@ -78,6 +80,7 @@ impl Node {
                 let end = end_node.value();
                 start + &operator.value() + &end
             }
+            Node::Not(expression, _, _) => expression.value(),
             Node::UnaryMinus(node) => "-".to_owned() + &node.value(),
             Node::Assignment(start, end, _, _) => start.value().to_owned() + "=" + &end.value(),
             Node::If(condition, body, _, _, _) => {

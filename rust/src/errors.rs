@@ -26,6 +26,7 @@ impl fmt::Display for InterpretError {
     }
 }
 
+#[derive(Debug)]
 pub enum ParseError {
     UnexpectedToken(String),
     UnexpectedEndOfInput(String),
@@ -41,6 +42,7 @@ impl fmt::Display for ParseError {
     }
 }
 
+#[derive(Debug)]
 pub enum LexError {
     UnexpectedSymbol(String),
     UnknownSymbol(String),
@@ -61,6 +63,41 @@ impl fmt::Display for LexError {
 }
 
 pub fn error(expression: &str, start: usize, end: usize, msg: String) -> String {
-    let pointer: String = " ".repeat(start) + &"^".repeat(end - start);
-    format!("    ERROR: {msg}\n    {expression}    {pointer}")
+    let mut prev = String::new();
+    let chars: Vec<char> = expression.chars().collect();
+    let line_number = if chars[..start].iter().filter(|&c| *c == '\n').count() > 100 {chars[..start].iter().filter(|&c| *c == '\n').count() -99} else {1};
+    let start = start.min(chars.len());
+    let end = end.clamp(start, chars.len());
+    let mut line_start = start;
+    let mut line_end = end;
+    while line_start > 0 && chars[line_start - 1] != '\n' {
+        line_start -= 1;
+    }
+    while line_end < chars.len() && chars[line_end + 1] != '\n' {
+        line_end += 1;
+    }
+    if line_number > 1 {
+        prev = format!("\n    {} | {}", line_number - 1, create_line(line_start - 1, line_start - 1, &chars));
+    }
+    let column = if start - line_start + 1 == 1 {format!("column {}", end - start)} else {format!("columns {}..{}", start - line_start + 1,  end - start)};
+    let line: String = chars[line_start..line_end].iter().collect();
+    let pointer = " ".repeat(start - line_start + 3 + line_number.to_string().len()) + &"^".repeat((end - start).max(1));
+    format!("\
+        ERROR: {msg} at line {line_number}, {column}{prev}\
+        \n    {line_number} | {line}\
+        \n    {pointer}"
+    )
+}
+
+fn create_line(start: usize, end: usize, chars: &[char]) -> String {
+    let mut line_start = start;
+    let mut line_end = end;
+    while line_start > 0 && chars[line_start - 1] != '\n' {
+        line_start -= 1;
+    }
+    while line_end < chars.len() && chars[line_end] != '\n' {
+        line_end += 1;
+    }
+    let line: String = chars[line_start..line_end].iter().collect();
+    line
 }

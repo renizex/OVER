@@ -1,0 +1,13 @@
+function random() {
+    state = (system_time() % 2147483646) + 1
+    state = (state * 48271) % 2147483647
+    return state
+}
+
+function random_number(min, max) {
+    return min + (random() % (max - min + 1))
+}
+
+function random_choose(list) {
+    return list[random_number(0, list.length() - 1)]
+}

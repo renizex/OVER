@@ -340,13 +340,13 @@ impl Parser {
     }
 
     fn parse_assignment(&mut self) -> Result<Node, ParseError> {
-        let mut left = self.parse_comparison()?;
+        let mut left = self.parse_and_or()?;
         if let Some(operator) = self.optional(&["=", "+=", "-=", "*=", "/="]) {
             let (start, _) = left.info();
             self.advance();
-            let right = self.parse_comparison()?;
+            let right = self.parse_and_or()?;
             let variable = match left {
-                Node::AttributeCall(_, _, _, _) | Node::Identifier(_, _, _) | Node::Index(_, _, _, _)=> left,
+                Node::AttributeCall(_, _, _, _) | Node::Identifier(_, _, _) | Node::Index(_, _, _, _) => left,
                 _ => {
                     let value = left.value();
                     let (start, end) = left.info();
@@ -375,22 +375,43 @@ impl Parser {
         Ok(left)
     }
 
-    fn parse_comparison(&mut self) -> Result<Node, ParseError> {
-        let left = self.parse_range()?;
-        if let Some(operator) = self.optional(&[">", "<", "==", ">=", "<=", "!=", "in"]) {
+    fn parse_and_or(&mut self) -> Result<Node, ParseError> {
+        let mut left = self.parse_comparison()?;
+        while let Some(operator) = self.optional(&["&&", "||"]) {
             self.advance();
-            let right = self.parse_range()?;
-            return Ok(Node::Binary(Box::new(left), operator, Box::new(right)));
+            let right = self.parse_comparison()?;
+            left = Node::Binary(Box::new(left), operator, Box::new(right));
         }
         Ok(left)
     }
 
+    fn parse_comparison(&mut self) -> Result<Node, ParseError> {
+        let mut left = self.parse_not()?;
+        while let Some(operator) = self.optional(&[">", "<", "==", ">=", "<=", "!=", "in"]) {
+            self.advance();
+            let right = self.parse_not()?;
+            left = Node::Binary(Box::new(left), operator, Box::new(right));
+        }
+        Ok(left)
+    }
+
+    fn parse_not(&mut self) -> Result<Node, ParseError> {
+        if self.optional(&["!"]).is_some() {
+            let start = self.current().unwrap().info().0;
+            self.advance();
+            let right = self.parse_range()?;
+            let end = self.get_end();
+            return Ok(Node::Not(Box::new(right), start, end));
+        }
+        self.parse_range()
+    }
+
     fn parse_range(&mut self) -> Result<Node, ParseError> {
-        let left = self.parse_expression()?;
+        let mut left = self.parse_expression()?;
         if let Some(operator) = self.optional(&[".."]) {
             self.advance();
             let right = self.parse_expression()?;
-            return Ok(Node::Binary(Box::new(left), operator, Box::new(right)));
+            left = Node::Binary(Box::new(left), operator, Box::new(right));
         }
         Ok(left)
     }
@@ -407,7 +428,7 @@ impl Parser {
 
     fn parse_term(&mut self) -> Result<Node, ParseError> {
         let mut left: Node = self.parse_unary()?;
-        while let Some(operator) = self.optional(&["*", "/"]) {
+        while let Some(operator) = self.optional(&["*", "/", "%"]) {
             self.advance();
             let right: Node = self.parse_unary()?;
             left = Node::Binary(Box::new(left), operator, Box::new(right));
@@ -445,10 +466,10 @@ impl Parser {
                     self.advance();
                     return Ok(Node::FunctionCall(Box::new(prefix), arguments, start, end));
                 }
-                arguments.push(self.parse_comparison()?);
+                arguments.push(self.parse_assignment()?);
                 while self.optional(&[","]).is_some() {
                     self.advance();
-                    arguments.push(self.parse_comparison()?);
+                    arguments.push(self.parse_assignment()?);
                 }
                 if !self.optional(&[")"]).is_some() {
                     self.consume(&[")"])?;
@@ -490,10 +511,10 @@ impl Parser {
                             end,
                         ));
                     }
-                    arguments.push(self.parse_expression()?);
+                    arguments.push(self.parse_assignment()?);
                     while self.optional(&[","]).is_some() {
                         self.advance();
-                        arguments.push(self.parse_expression()?);
+                        arguments.push(self.parse_assignment()?);
                     }
                     if !self.optional(&[")"]).is_some() {
                         self.consume(&[")"])?;
@@ -561,7 +582,7 @@ impl Parser {
                 }
                 Token::OpenParenthesis(_, _) => {
                     self.advance();
-                    let expression = self.parse_expression()?;
+                    let expression = self.parse_assignment()?;
                     self.consume(&[")"])?;
                     Ok(expression)
                 }
@@ -577,7 +598,6 @@ impl Parser {
             }
         } else {
             {
-                println!("{}", self.current_index);
                 let (start, end) = self.tokens.get(self.current_index - 1).unwrap().info();
                 Err(ParseError::UnexpectedToken(error(
                     &self.expression,

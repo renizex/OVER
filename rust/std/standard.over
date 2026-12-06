@@ -1,0 +1,88 @@
+function length(iterable) {
+    count = 0
+    for iter in iterable {
+        count += 1
+    }
+    return count
+}
+
+function abs(number) {
+    if number > 0 {
+        return number
+    }
+    return -number
+}
+
+function is_empty(list) {
+    return (list == [])
+}
+
+function min(list) {
+    minimum = list[0]
+    for number in list {
+        if number < minimum {
+            minimum = number
+        }
+    }
+    return minimum
+}
+
+function max(list) {
+    maximum = list[0]
+    for number in list {
+        if number > maximum {
+            maximum = number
+        }
+    }
+    return maximum
+}
+
+function reverse(list) {
+    reversed = []
+    index = list.length() - 1
+    while index >= 0 {
+        reversed.append(list[index])
+        index -= 1
+    }
+    return reversed
+}
+
+function sort(list) {
+    sorted = []
+    stack = []
+    for number in list {
+        if sorted.is_empty() {
+            sorted.append(number)
+            continue
+        }
+        while sorted[sorted.length() - 1] > number {
+            stack.append(sorted.pop())
+            if sorted.is_empty() {break}
+        }
+        sorted.append(number)
+        while !stack.is_empty() {
+            sorted.append(stack.pop())
+            }
+    }
+    return sorted
+}
+
+function sum(list) {
+    result = 0
+    for number in list {
+        result += number
+    }
+    return result
+}
+
+function average(list) {
+    return sum(list) / length(list)
+}
+
+function count(iterable, victim) {
+    count = 0
+    for iter in iterable {
+        if victim == iter {count += 1}
+    }
+    return count
+}

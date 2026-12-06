@@ -40,6 +40,7 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                 }
                 tokens.push(Token::Divide(index, index + 1));
             },
+            '%' => tokens.push(Token::Modulo(index, index + 1)),
             '(' => tokens.push(Token::OpenParenthesis(index, index + 1)),
             ')' => tokens.push(Token::CloseParenthesis(index, index + 1)),
             '{' => tokens.push(Token::OpenBrace(index, index + 1)),
@@ -85,12 +86,23 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                     tokens.push(Token::NotEqual(index, index + 2));
                     continue;
                 }
-                return Err(LexError::UnexpectedSymbol(error(
-                    expression,
-                    index,
-                    index + 1,
-                    String::from("unexpected '!'."),
-                )));
+                tokens.push(Token::Not(index, index + 1));
+            }
+            '&' => {
+                if let Some(&(_, '&')) = characters.peek() {
+                    characters.next();
+                    tokens.push(Token::And(index, index + 2));
+                    continue;
+                }
+                return Err(LexError::UnexpectedSymbol(error(expression, index, index + 1, format!("unexpected '{}'.", character))))
+            }
+            '|' => {
+                if let Some(&(_, '|')) = characters.peek() {
+                    characters.next();
+                    tokens.push(Token::Or(index, index + 2));
+                    continue;
+                }
+                return Err(LexError::UnexpectedSymbol(error(expression, index, index + 1, format!("unexpected '{}'.", character))))
             }
             character if character.is_whitespace() => continue,
             character if character.is_numeric() => {
@@ -166,7 +178,7 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                 }
             }
             character if character == '"' => {
-                let mut string: String = String::new();
+                let mut string = String::new();
                 string.push(character);
                 if let Some((_, character)) = characters.next() {
                     string.push(character);
@@ -196,7 +208,7 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                         expression,
                         start,
                         end,
-                        String::from("invalid string."),
+                        String::from("invalid string. forgot '\"' at the end?"),
                     )));
                 }
                 tokens.push(Token::String(string, start, end))

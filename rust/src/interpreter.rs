@@ -6,6 +6,7 @@ use crate::operations::*;
 use crate::tokens::Token;
 use std::collections::HashMap;
 use std::io::Write;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 pub fn interpret(node: &Node, expression: &str) -> Result<Flow, InterpretError> {
     let mut interpret = Interpret {
@@ -50,6 +51,11 @@ impl Interpret {
                 let a: f64 = left.expect_number()?;
                 let b: f64 = right.expect_number()?;
                 Ok(Flow::Value(Value::Number(divide(a, b)?)))
+            },
+            Token::Modulo(_, _) => {
+                let a: f64 = left.expect_number()?;
+                let b: f64 = right.expect_number()?;
+                Ok(Flow::Value(Value::Number(modulo(a, b)?)))
             }
             Token::Greater(_, _) => {
                 let a: f64 = left.expect_number()?;
@@ -80,7 +86,17 @@ impl Interpret {
                 let a: f64 = left.expect_number()?;
                 let b: f64 = right.expect_number()?;
                 Ok(Flow::Value(Value::List(range_exclusive(a, b)?)))
-            }
+            },
+            Token::Or(_, _) => {
+                let a = left.expect_bool()?;
+                let b = right.expect_bool()?;
+                Ok(Flow::Value(Value::Bool(or(a, b))))
+            },
+            Token::And(_, _) => {
+                let a = left.expect_bool()?;
+                let b = right.expect_bool()?;
+                Ok(Flow::Value(Value::Bool(and(a, b))))
+            },
             _ => {
                 let (value, (start, end)) = (node.value(), node.info());
                 Err(InterpretError::InvalidOperator(error(
@@ -96,7 +112,7 @@ impl Interpret {
     fn evaluate(&mut self, node: &Node) -> Result<Flow, InterpretError> {
         match node {
             Node::Number(value, _, _) => Ok(Flow::Value(Value::Number(*value))),
-            Node::Identifier(value, _, _) => Ok(resolve_variable(&self.variables, value)?),
+            Node::Identifier(value, _, _) => Ok(self.resolve_variable(value)?),
             Node::String(value, _, _) => Ok(Flow::Value(Value::String(value.clone()))),
             Node::Nothing(_, _) => Ok(Flow::Value(Nothing)),
             Node::Binary(left, operator, right) => {
@@ -125,17 +141,14 @@ impl Interpret {
                         Ok(evaluated_expression)
                     }
                     Node::AttributeCall(object, attribute, start, end) => {
-                        if !self.variables.is_empty() {
-                            let length = self.variables.len() - 1;
-                            if let Some(Flow::Value(Value::Object(id))) =
-                                self.variables[length].get_mut(&object.value())
-                            {
-                                self.objects
-                                    .get_mut(id)
-                                    .unwrap()
-                                    .insert(attribute.value(), evaluated_expression.clone());
-                                return Ok(evaluated_expression);
-                            }
+                        if let Flow::Value(Value::Object(id)) =
+                            self.resolve_variable(&object.value())?
+                        {
+                            self.objects
+                                .get_mut(&id)
+                                .unwrap()
+                                .insert(attribute.value(), evaluated_expression.clone());
+                            return Ok(evaluated_expression);
                         }
                         Err(InterpretError::InvalidCall(error(
                             &self.expression,
@@ -294,6 +307,9 @@ impl Interpret {
                         Flow::Value(Value::List(list)) => Ok(Flow::Value(Value::Number(list.len() as f64))),
                         some => Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("{} does not support length method.", some.type_name()))))
                     }
+                }
+                if &identifier.value() == "system_time" {
+                    return Ok(Flow::Value(Value::Number(SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as f64)))
                 }
                 match self.functions.get(&identifier.value()).cloned() {
                     Some(value) => match value {
@@ -507,14 +523,19 @@ impl Interpret {
                 Ok(Flow::Value(Nothing))
             }
             Node::For(variable, iterable, body, _, _) => {
+                let length = self.variables.len() - 1;
                 match self.evaluate(iterable)? {
                     Flow::Value(Value::List(list)) => {
                         for value in list {
-                            let mut hashmap = HashMap::new();
-                            hashmap.insert(variable.value(), value.clone());
-                            self.variables.push(hashmap);
+                            if self.variables.is_empty() {
+                                self.variables.push(HashMap::new());
+                                self.variables[length].insert(variable.value(), value.clone());
+                            }
+                            else {
+                                self.variables[length].insert(variable.value(), value.clone());
+                            }
                             let result = self.evaluate(body)?;
-                            self.variables.pop();
+                            self.variables[length].remove(&variable.value());
                             if result.option_break() {
                                 break;
                             }
@@ -525,11 +546,15 @@ impl Interpret {
                     },
                     Flow::Value(Value::String(string)) => {
                         for char in string.chars() {
-                            let mut hashmap = HashMap::new();
-                            hashmap.insert(variable.value(), Flow::Value(Value::String(String::from(char))));
-                            self.variables.push(hashmap);
+                            if self.variables.is_empty() {
+                                self.variables.push(HashMap::new());
+                                self.variables[length].insert(variable.value(), Flow::Value(Value::String(char.to_string())));
+                            }
+                            else {
+                                self.variables[length].insert(variable.value(), Flow::Value(Value::String(char.to_string())));
+                            }
                             let result = self.evaluate(body)?;
-                            self.variables.pop();
+                            self.variables[length].remove(&variable.value());
                             if result.option_break() {
                                 break;
                             }
@@ -541,6 +566,12 @@ impl Interpret {
                     _=> unreachable!()
                 }
                 Ok(Flow::Value(Nothing))
+            }
+            Node::Not(expression, _, _) => {
+                match self.evaluate(expression)? {
+                    Flow::Value(Value::Bool(bool)) => Ok(Flow::Value(Value::Bool(!bool))),
+                    _=> unreachable!()
+                }
             }
         }
     }
@@ -831,6 +862,26 @@ impl Interpret {
             _ => unreachable!(),
         }
     }
+
+    fn resolve_variable(
+        &self,
+        variable: &str,
+    ) -> Result<Flow, InterpretError> {
+        if self.variables.is_empty() {
+            return Err(InterpretError::InvalidVariable(format!(
+                "ERROR: variable '{variable}' does not exist.\nif stuck, try to input in one line.\nexample: x = 5 y = x x * y"
+            )));
+        }
+        for scope in self.variables.iter().rev() {
+            if let Some(flow) = scope.get(variable) {
+                return Ok(flow.clone());
+            }
+        }
+        Err(InterpretError::InvalidVariable(format!(
+            "ERROR: variable '{variable}' does not exist.\nif stuck, try to input in one line.\nexample: x = 5 y = x x * y"
+        )))
+    }
+
 }
 
 fn format_to_usize(
@@ -878,23 +929,4 @@ fn convert(list: Vec<Flow>) -> Vec<Node> {
         }
     }
     converted
-}
-
-fn resolve_variable(
-    variables: &[HashMap<String, Flow>],
-    variable: &str,
-) -> Result<Flow, InterpretError> {
-    if variables.is_empty() {
-        return Err(InterpretError::InvalidVariable(format!(
-            "ERROR: variable '{variable}' does not exist.\nif stuck, try to input in one line.\nexample: x = 5 y = x x * y"
-        )));
-    }
-    for scope in variables.iter().rev() {
-        if let Some(flow) = scope.get(variable) {
-            return Ok(flow.clone());
-        }
-    }
-    Err(InterpretError::InvalidVariable(format!(
-        "ERROR: variable '{variable}' does not exist.\nif stuck, try to input in one line.\nexample: x = 5 y = x x * y"
-    )))
 }

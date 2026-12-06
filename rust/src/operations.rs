@@ -37,6 +37,15 @@ pub fn divide(a: f64, b: f64) -> Result<f64, InterpretError> {
     Ok(a / b)
 }
 
+pub fn modulo(a: f64, b: f64) -> Result<f64, InterpretError> {
+    if b == 0.0 {
+        return Err(InterpretError::DivisionByZero(String::from(
+            "ERROR: division by zero.",
+        )));
+    };
+    Ok(a % b)
+}
+
 pub fn unary_minus(a: f64) -> f64 {
     -a
 }
@@ -105,4 +114,12 @@ pub fn range_exclusive(a: f64, b: f64) -> Result<Vec<Flow>, InterpretError> {
     }
     vec.reverse();
     Ok(vec)
+}
+
+pub fn or(a: bool, b: bool) -> bool {
+    a || b
+}
+
+pub fn and(a: bool, b: bool) -> bool {
+    a && b
 }
