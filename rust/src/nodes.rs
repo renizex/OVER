@@ -8,6 +8,7 @@ pub enum Node {
     Bool(bool, usize, usize),
     Nothing(usize, usize),
     List(Vec<Node>, usize, usize),
+    Dict(Vec<(Node, Node)>, usize, usize),
     Binary(Box<Node>, Token, Box<Node>),
     Not(Box<Node>, usize, usize),
     UnaryMinus(Box<Node>),
@@ -38,6 +39,7 @@ impl Node {
             Node::Bool(_, start, end) => (*start, *end),
             Node::Nothing(start, end) => (*start, *end),
             Node::List(_, start, end) => (*start, *end),
+            Node::Dict(_, start, end) => (*start, *end),
             Node::Binary(start_node, _, end_node) => {
                 let (start, _) = start_node.info();
                 let (_, end) = end_node.info();
@@ -75,6 +77,7 @@ impl Node {
                 let result: Vec<String> = list.iter().map(|x| x.value()).collect();
                 "[".to_string() + &result.join(", ") + "]"
             }
+            Node::Dict(_, _, _) => todo!(),
             Node::Binary(start_node, operator, end_node) => {
                 let start = start_node.value();
                 let end = end_node.value();

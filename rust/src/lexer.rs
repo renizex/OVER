@@ -56,6 +56,7 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                 }
                 tokens.push(Token::Dot(index, index + 1))
             },
+            ':' => tokens.push(Token::Colon(index, index + 1)),
             '=' => {
                 if let Some(&(_, '=')) = characters.peek() {
                     characters.next();

@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+use std::hash::Hash;
 use crate::errors::InterpretError;
 use crate::nodes::Node;
 
@@ -9,13 +11,14 @@ pub enum Flow {
     Return(Option<Node>),
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, Debug)]
 pub enum Value {
     Object(usize),
     Number(f64),
     Bool(bool),
     String(String),
     List(Vec<Flow>),
+    Dict(HashMap<Value, Value>),
     Nothing,
 }
 
@@ -79,6 +82,45 @@ impl Flow {
             Flow::Return(_) => String::from("return"),
         }
     }
+
+    pub fn flow_unwrap(&self) -> Option<Value> {
+        match self {
+            Flow::Value(value) => Some(value.clone()),
+            _ => None,
+        }
+    }
+}
+
+impl Eq for Value {}
+
+impl PartialEq for Value {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Value::String(a), Value::String(b)) => a == b,
+            (Value::Number(a), Value::Number(b)) => a == b,
+            (Value::Bool(a), Value::Bool(b)) => a == b,
+            (Value::Object(a), Value::Object(b)) => a == b,
+            (Value::List(a), Value::List(b)) => a == b,
+            (Value::Dict(a), Value::Dict(b)) => a == b,
+            (Value::Nothing, Value::Nothing) => true,
+            _ => false,
+        }
+    }
+}
+
+impl Hash for Value {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        match self {
+            Value::String(string) => string.hash(state),
+            Value::Number(number) => {
+                let number = if *number == 0.0 {0.0} else {*number};
+                number.to_bits().hash(state)
+            },
+            Value::Bool(bool) => bool.hash(state),
+            Value::Nothing => 0u8.hash(state),
+            _=> ()
+        }
+    }
 }
 
 impl Value {
@@ -90,6 +132,7 @@ impl Value {
             Value::String(_) => "string",
             Value::Nothing => "nothing",
             Value::List(_) => "list",
+            Value::Dict(_) => "dict",
         }
     }
 
@@ -98,7 +141,7 @@ impl Value {
             Value::Object(value) => format!("{:?}", value),
             Value::Number(value) => value.to_string(),
             Value::Bool(value) => value.to_string(),
-            Value::String(value) => value.clone(),
+            Value::String(value) => "\"".to_owned() + value + "\"",
             Value::Nothing => String::from("nothing"),
             Value::List(list) => {
                 let list: Vec<String> = list
@@ -109,6 +152,13 @@ impl Value {
                     })
                     .collect();
                 format!("[{}]", list.join(", "))
+            },
+            Value::Dict(dict) => {
+                let mut vec = Vec::new();
+                for (key, value) in dict {
+                    vec.push(format!("{}: {}", key.display(), value.display()));
+                }
+                format!("{{{}}} ", vec.join(", "))
             }
         }
     }

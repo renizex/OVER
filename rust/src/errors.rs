@@ -1,6 +1,6 @@
 use std::fmt;
 
-#[derive(Debug)]
+#[derive(Debug, Eq, Hash, PartialEq)]
 pub enum InterpretError {
     InvalidVariable(String),
     InvalidOperator(String),

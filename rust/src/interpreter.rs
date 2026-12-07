@@ -1,7 +1,7 @@
 use crate::errors::{InterpretError, error};
 use crate::flow::Value::Nothing;
 use crate::flow::{Flow, Value};
-use crate::nodes::Node;
+use crate::nodes::{Node};
 use crate::operations::*;
 use crate::tokens::Token;
 use std::collections::HashMap;
@@ -367,7 +367,31 @@ impl Interpret {
                     result.push(self.evaluate(node)?)
                 }
                 Ok(Flow::Value(Value::List(result)))
-            }
+            },
+            Node::Dict(dict, start, end) => {
+                let mut result = HashMap::new();
+                for (key, value) in dict {
+                    let key = match self.evaluate(key)? {
+                        Flow::Value(Value::String(string)) => Value::String(string),
+                        Flow::Value(Value::Number(number)) => Value::Number(number),
+                        Flow::Value(Value::Bool(bool)) => Value::Bool(bool),
+                        Flow::Value(Nothing) => Nothing,
+                        flow => return Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("{} is invalid key for dict.", flow.type_name()))))
+                    };
+                    let value = match self.evaluate(value)? {
+                        Flow::Value(Value::String(string)) => Value::String(string),
+                        Flow::Value(Value::Number(number)) => Value::Number(number),
+                        Flow::Value(Value::Bool(bool)) => Value::Bool(bool),
+                        Flow::Value(Nothing) => Nothing,
+                        Flow::Value(Value::Object(id)) => Value::Object(id),
+                        Flow::Value(Value::List(list)) => Value::List(list),
+                        Flow::Value(Value::Dict(dict)) => Value::Dict(dict),
+                        flow => return Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("{} is invalid value for dict.", flow.type_name()))))
+                    };
+                    result.insert(key, value);
+                }
+                Ok(Flow::Value(Value::Dict(result)))
+            },
             Node::Index(identifier, index, start, end) => {
                 let flow = self.evaluate(identifier)?;
                 let index = self.evaluate(index)?;
@@ -406,13 +430,23 @@ impl Interpret {
                             )))
                         }
                     },
+                    Flow::Value(Value::Dict(dict)) => {
+                        let index = match index {
+                            Flow::Value(value) => value,
+                            _=> return Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("key can not be {}.", flow.type_name()))))
+                        };
+                        match dict.get(&index) {
+                            Some(value) => Ok(Flow::Value(value.clone())),
+                            None => Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("key {} does not exist.", index.display()))))
+                        }
+                    }
                     _ => {
                         let (start, end) = identifier.info();
                         Err(InterpretError::InvalidVariable(error(
                             &self.expression,
                             start,
                             end,
-                            format!("'{}' is not a list.", flow.display()),
+                            format!("'{}' is not a list or dict.", flow.display()),
                         )))
                     }
                 }

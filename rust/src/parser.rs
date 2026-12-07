@@ -346,7 +346,7 @@ impl Parser {
             self.advance();
             let right = self.parse_and_or()?;
             let variable = match left {
-                Node::AttributeCall(_, _, _, _) | Node::Identifier(_, _, _) | Node::Index(_, _, _, _) => left,
+                Node::AttributeCall(_, _, _, _) | Node::Identifier(_, _, _) | Node::Index(_, _, _, _)=> left,
                 _ => {
                     let value = left.value();
                     let (start, end) = left.info();
@@ -569,6 +569,27 @@ impl Parser {
                     let (_, end) = self.current().unwrap().info();
                     self.consume(&["]"])?;
                     Ok(Node::List(list, start, end))
+                }
+                Token::OpenBrace(start, end) => {
+                    let start = *start;
+                    let end = *end;
+                    let mut dict = Vec::new();
+                    self.advance();
+                    if self.optional(&["}"]).is_some() {
+                        self.advance();
+                        return Ok(Node::Dict(dict, start, end));
+                    }
+                    while self.optional(&["}"]).is_none() {
+                        let key = self.parse_factor()?;
+                        self.consume(&[":"])?;
+                        let value = self.parse_expression()?;
+                        dict.push((key, value));
+                        if self.optional(&["}"]).is_some() {break}
+                        self.consume(&[","])?;
+                    }
+                    self.consume(&["}"])?;
+                    let end = self.get_end();
+                    Ok(Node::Dict(dict, start, end))
                 }
                 Token::Bool(bool, start, end) => {
                     let (bool, start, end) = (*bool, *start, *end);
