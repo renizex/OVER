@@ -62,25 +62,7 @@ impl Parser {
             write!(display, "'{char}', ").unwrap();
         }
         if let Some(token) = self.current().cloned() {
-            let value: String = match token {
-                Token::Number(value, start, end) => {
-                    return Err(ParseError::UnexpectedToken(error(
-                        &self.expression,
-                        start,
-                        end,
-                        format!("unexpected number '{value}'."),
-                    )));
-                }
-                Token::Identifier(value, start, end) => {
-                    return Err(ParseError::UnexpectedToken(error(
-                        &self.expression,
-                        start,
-                        end,
-                        format!("unexpected identifier '{value}'"),
-                    )));
-                }
-                _ => token.value(),
-            };
+            let value = token.value();
             if expected.contains(&&*value) {
                 self.advance();
                 Ok(token)
@@ -241,6 +223,13 @@ impl Parser {
         let (start, _) = self.current().unwrap().info();
         self.advance();
         let identifier = self.parse_factor()?;
+        if !identifier.value().chars().next().unwrap().is_uppercase() {
+            let end = self.get_end();
+            let value = identifier.value();
+            let mut chars = value.chars();
+            let try_this = if chars.clone().all(|c| c.is_alphabetic()) {format!(" try '{}'.", chars.next().unwrap().to_uppercase().to_string() + chars.as_str())} else {"".to_string()};
+            return Err(ParseError::UnexpectedToken(error(&self.expression, start, end, format!("name of class must start with uppercase.{try_this}"))));
+        }
         self.consume(&["{"])?;
         let mut fields = Vec::new();
         while self.optional(&["}"]).is_none() {
@@ -257,11 +246,10 @@ impl Parser {
                     )));
                 }
             };
+            if self.optional(&["}"]).is_some() {break}
+            self.consume(&[","])?;
         }
-        if self.optional(&["}"]).is_none() {
-            self.consume(&["}"])?;
-        }
-        let (_, end) = self.current().unwrap().info();
+        let end = self.get_end();
         self.consume(&["}"])?;
         Ok(Node::Class(Box::new(identifier), fields, start, end))
     }
@@ -283,13 +271,18 @@ impl Parser {
 
     fn parse_for(&mut self) -> Result<Node, ParseError> {
         let (start, _) = self.current().unwrap().info();
+        let mut variables = Vec::new();
         self.advance();
-        let variable = self.parse_factor()?;
+        variables.push(self.parse_factor()?);
+        while self.optional(&[","]).is_some() {
+            self.consume(&[","])?;
+            variables.push(self.parse_factor()?);
+        }
         self.consume(&["in"])?;
         let iterable = self.parse_assignment()?;
         let body = self.parse_block()?;
         let end = self.get_end();
-        Ok(Node::For(Box::new(variable), Box::new(iterable), Box::new(body), start, end))
+        Ok(Node::For(variables, Box::new(iterable), Box::new(body), start, end))
     }
 
     fn parse_block(&mut self) -> Result<Node, ParseError> {
@@ -486,11 +479,10 @@ impl Parser {
                 let mut fields = Vec::new();
                 while self.optional(&["}"]).is_none() {
                     fields.push(self.parse_expression()?);
+                    if self.optional(&["}"]).is_some() {break}
+                    self.consume(&[","])?;
                 }
-                if self.optional(&["}"]).is_none() {
-                    self.consume(&["}"])?;
-                }
-                let (_, end) = self.current().unwrap().info();
+                let end = self.get_end();
                 self.consume(&["}"])?;
                 prefix = Node::ClassCall(Box::new(prefix), fields, start, end)
             }
@@ -522,9 +514,7 @@ impl Parser {
                     let (_, end) = self.current().unwrap().info();
                     self.consume(&[")"])?;
                     object.push(prefix.clone());
-                    for _ in 0..arguments.len() {
-                        object.push(arguments[arguments.len() - 1].clone());
-                    }
+                    object.push(arguments[arguments.len() - 1].clone());
                     prefix = Node::FunctionCall(Box::new(postfix), object, start, end)
                 } else {
                     let end = self.get_end();

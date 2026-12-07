@@ -2,8 +2,8 @@ use over::flow::{Flow, Value};
 use over::{interpreter, lexer, parser};
 
 fn main() {
-    let random = include_str!("/home/renizex/projects/OVER/rust/std/random.over");
-    let standard = include_str!("/home/renizex/projects/OVER/rust/std/standard.over");
+    let random = include_str!("../../std/random.over");
+    let standard = include_str!("../../std/standard.over");
     let path: String = match std::env::args().nth(1) {
         Some(path) => path,
         None => {

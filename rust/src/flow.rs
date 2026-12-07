@@ -17,42 +17,12 @@ pub enum Value {
     Number(f64),
     Bool(bool),
     String(String),
-    List(Vec<Flow>),
+    List(Vec<Value>),
     Dict(HashMap<Value, Value>),
     Nothing,
 }
 
 impl Flow {
-    pub fn expect_number(&self) -> Result<f64, InterpretError> {
-        match self {
-            Flow::Value(Value::Number(value)) => Ok(*value),
-            _ => Err(InterpretError::UnexpectedValue(format!(
-                "ERROR: expected number, got {}.",
-                self.type_name()
-            ))),
-        }
-    }
-
-    pub fn expect_bool(&self) -> Result<bool, InterpretError> {
-        match self {
-            Flow::Value(Value::Bool(value)) => Ok(*value),
-            _ => Err(InterpretError::UnexpectedValue(format!(
-                "ERROR: expected bool, got {}.",
-                self.type_name()
-            ))),
-        }
-    }
-
-    pub fn expect_string(&self) -> Result<String, InterpretError> {
-        match self {
-            Flow::Value(Value::String(value)) => Ok(value.clone()),
-            _ => Err(InterpretError::UnexpectedValue(format!(
-                "ERROR: expected string, got {}.",
-                self.type_name()
-            ))),
-        }
-    }
-
     pub fn option_break(&self) -> bool {
         matches!(self, Flow::Break)
     }
@@ -83,10 +53,10 @@ impl Flow {
         }
     }
 
-    pub fn flow_unwrap(&self) -> Option<Value> {
+    pub fn flow_unwrap(&self) -> Value {
         match self {
-            Flow::Value(value) => Some(value.clone()),
-            _ => None,
+            Flow::Value(value) => value.clone(),
+            _ => unreachable!(),
         }
     }
 }
@@ -147,7 +117,7 @@ impl Value {
                 let list: Vec<String> = list
                     .iter()
                     .map(|x| match x {
-                        Flow::Value(Value::String(_)) => format!("\"{}\"", x.display()),
+                        Value::String(_) => format!("\"{}\"", x.display()),
                         _ => x.display(),
                     })
                     .collect();
@@ -160,6 +130,36 @@ impl Value {
                 }
                 format!("{{{}}} ", vec.join(", "))
             }
+        }
+    }
+
+    pub fn expect_number(&self) -> Result<f64, InterpretError> {
+        match self {
+            Value::Number(value) => Ok(*value),
+            _ => Err(InterpretError::UnexpectedValue(format!(
+                "ERROR: expected number, got {}.",
+                self.type_name()
+            ))),
+        }
+    }
+
+    pub fn expect_bool(&self) -> Result<bool, InterpretError> {
+        match self {
+            Value::Bool(value) => Ok(*value),
+            _ => Err(InterpretError::UnexpectedValue(format!(
+                "ERROR: expected bool, got {}.",
+                self.type_name()
+            ))),
+        }
+    }
+
+    pub fn expect_string(&self) -> Result<String, InterpretError> {
+        match self {
+            Value::String(value) => Ok(value.clone()),
+            _ => Err(InterpretError::UnexpectedValue(format!(
+                "ERROR: expected string, got {}.",
+                self.type_name()
+            ))),
         }
     }
 }

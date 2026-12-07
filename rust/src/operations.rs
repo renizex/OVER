@@ -1,17 +1,10 @@
 use crate::errors::InterpretError;
-use crate::flow::{Flow, Value};
+use crate::flow::{Value};
 
-pub fn plus(a: Flow, b: Flow) -> Result<Value, InterpretError> {
+pub fn plus(a: Value, b: Value) -> Result<Value, InterpretError> {
     match (&a, &b) {
-        (Flow::Value(a), Flow::Value(b)) => match (a, b) {
-            (Value::Number(a), Value::Number(b)) => Ok(Value::Number(a + b)),
-            (Value::String(a), Value::String(b)) => Ok(Value::String(a.to_owned() + b)),
-            _ => Err(InterpretError::InvalidType(format!(
-                "ERROR: expected {}, got {}.",
-                a.type_name(),
-                b.type_name()
-            ))),
-        },
+        (Value::Number(a), Value::Number(b)) => Ok(Value::Number(a + b)),
+        (Value::String(a), Value::String(b)) => Ok(Value::String(a.to_owned() + b)),
         _ => Err(InterpretError::InvalidType(format!(
             "ERROR: expected {}, got {}.",
             a.type_name(),
@@ -58,20 +51,13 @@ pub fn less(a: f64, b: f64) -> bool {
     a < b
 }
 
-pub fn equal(a: Flow, b: Flow) -> Result<bool, InterpretError> {
+pub fn equal(a: Value, b: Value) -> Result<bool, InterpretError> {
     match (&a, &b) {
-        (Flow::Value(a), Flow::Value(b)) => match (a, b) {
-            (Value::Number(a), Value::Number(b)) => Ok(a == b),
-            (Value::String(a), Value::String(b)) => Ok(a == b),
-            (Value::Bool(a), Value::Bool(b)) => Ok(a == b),
-            (Value::Object(a), Value::Object(b)) => Ok(a == b),
-            (Value::List(a), Value::List(b)) => Ok(a == b),
-            _ => Err(InterpretError::InvalidType(format!(
-                "ERROR: expected {}, got {}.",
-                a.type_name(),
-                b.type_name()
-            ))),
-        },
+        (Value::Number(a), Value::Number(b)) => Ok(a == b),
+        (Value::String(a), Value::String(b)) => Ok(a == b),
+        (Value::Bool(a), Value::Bool(b)) => Ok(a == b),
+        (Value::Object(a), Value::Object(b)) => Ok(a == b),
+        (Value::List(a), Value::List(b)) => Ok(a == b),
         _ => Err(InterpretError::InvalidType(format!(
             "ERROR: expected {}, got {}.",
             a.type_name(),
@@ -88,10 +74,10 @@ pub fn less_equal(a: f64, b: f64) -> bool {
     a <= b
 }
 
-pub fn is_in(a: Flow, b: Flow) -> Result<bool, InterpretError> {
+pub fn is_in(a: Value, b: Value) -> Result<bool, InterpretError> {
     match b {
-        Flow::Value(Value::List(list)) => Ok(list.contains(&a)),
-        Flow::Value(Value::String(string)) => {
+        Value::List(list) => Ok(list.contains(&a)),
+        Value::String(string) => {
             let a = a.expect_string()?;
             Ok(string.contains(&a))
         },
@@ -99,18 +85,18 @@ pub fn is_in(a: Flow, b: Flow) -> Result<bool, InterpretError> {
     }
 }
 
-pub fn range_exclusive(a: f64, b: f64) -> Result<Vec<Flow>, InterpretError> {
+pub fn range_exclusive(a: f64, b: f64) -> Result<Vec<Value>, InterpretError> {
     let mut vec = Vec::new();
     let a = a as isize;
     let b = b as isize;
     if a < b {
         for number in a..b {
-            vec.push(Flow::Value(Value::Number(number as f64)));
+            vec.push(Value::Number(number as f64));
         }
         return Ok(vec);
     }
     for number in (b + 1)..=a {
-        vec.push(Flow::Value(Value::Number(number as f64)));
+        vec.push(Value::Number(number as f64));
     }
     vec.reverse();
     Ok(vec)

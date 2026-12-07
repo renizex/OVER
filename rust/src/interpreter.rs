@@ -20,8 +20,8 @@ pub fn interpret(node: &Node, expression: &str) -> Result<Flow, InterpretError> 
 }
 
 struct Interpret {
-    variables: Vec<HashMap<String, Flow>>,
-    objects: HashMap<usize, HashMap<String, Flow>>,
+    variables: Vec<HashMap<String, Value>>,
+    objects: HashMap<usize, HashMap<String, Value>>,
     classes: HashMap<String, Node>,
     functions: HashMap<String, Node>,
     expression: String,
@@ -30,9 +30,9 @@ struct Interpret {
 impl Interpret {
     fn binary(
         &self,
-        left: Flow,
+        left: Value,
         operator: &Token,
-        right: Flow,
+        right: Value,
         node: &Node,
     ) -> Result<Flow, InterpretError> {
         match operator {
@@ -116,29 +116,26 @@ impl Interpret {
             Node::String(value, _, _) => Ok(Flow::Value(Value::String(value.clone()))),
             Node::Nothing(_, _) => Ok(Flow::Value(Nothing)),
             Node::Binary(left, operator, right) => {
-                let left: Flow = self.evaluate(left)?;
-                let right: Flow = self.evaluate(right)?;
-                if left.option_return() {
-                    return Ok(left);
-                }
-                if right.option_return() {
-                    return Ok(right);
-                }
+                let left = self.evaluate(left)?.flow_unwrap();
+                let right = self.evaluate(right)?.flow_unwrap();
                 self.binary(left, operator, right, node)
             }
             Node::Assignment(variable, expression, _, _) => {
-                let evaluated_expression = self.evaluate(expression)?;
+                let evaluated_expression = match self.evaluate(expression)? {
+                    Flow::Value(value) => value,
+                    _=> unreachable!()
+                };
                 match &**variable {
                     Node::Identifier(_, _, _) => {
                         if !self.variables.is_empty() {
                             let length = self.variables.len() - 1;
                             self.variables[length].insert(variable.value(), evaluated_expression.clone());
-                            return Ok(evaluated_expression);
+                            return Ok(Flow::Value(evaluated_expression));
                         }
                         let mut hashmap = HashMap::new();
                         hashmap.insert(variable.value(), evaluated_expression.clone());
                         self.variables.push(hashmap);
-                        Ok(evaluated_expression)
+                        Ok(Flow::Value(evaluated_expression))
                     }
                     Node::AttributeCall(object, attribute, start, end) => {
                         if let Flow::Value(Value::Object(id)) =
@@ -148,7 +145,7 @@ impl Interpret {
                                 .get_mut(&id)
                                 .unwrap()
                                 .insert(attribute.value(), evaluated_expression.clone());
-                            return Ok(evaluated_expression);
+                            return Ok(Flow::Value(evaluated_expression));
                         }
                         Err(InterpretError::InvalidCall(error(
                             &self.expression,
@@ -167,7 +164,7 @@ impl Interpret {
                 }
             }
             Node::If(condition, body, elsebody, _, _) => {
-                if self.evaluate(condition)?.expect_bool()? {
+                if self.evaluate(condition)?.flow_unwrap().expect_bool()? {
                     self.evaluate(body)
                 } else {
                     if let Some(node) = elsebody {
@@ -179,7 +176,7 @@ impl Interpret {
             Node::While(condition, body, elsebody, _, _) => {
                 let mut last_result: Flow = Flow::Value(Nothing);
                 let mut count: i32 = 0;
-                while self.evaluate(condition)?.expect_bool()? {
+                while self.evaluate(condition)?.flow_unwrap().expect_bool()? {
                     if count >= 1000000 {
                         return Err(InterpretError::ExecutionLimit(String::from(
                             "ERROR: execution limit exceed.",
@@ -247,7 +244,7 @@ impl Interpret {
                 Ok(Flow::Value(Value::Bool(bool)))
             }
             Node::UnaryMinus(node) => {
-                let number: f64 = self.evaluate(node)?.expect_number()?;
+                let number: f64 = self.evaluate(node)?.flow_unwrap().expect_number()?;
                 Ok(Flow::Value(Value::Number(unary_minus(number))))
             }
             Node::Function(identifier, _, _, _, _) => {
@@ -324,7 +321,10 @@ impl Interpret {
                                 parameters.iter().zip(arguments.iter())
                             {
                                 let original_argument = original_argument.value();
-                                let called_argument = self.evaluate(called_argument)?;
+                                let called_argument = match self.evaluate(called_argument)? {
+                                    Flow::Value(value) => value,
+                                    _=> unreachable!()
+                                };
                                 local.insert(original_argument, called_argument);
                             }
                             self.variables.push(local);
@@ -364,7 +364,7 @@ impl Interpret {
             Node::List(list, _, _) => {
                 let mut result = Vec::new();
                 for node in list {
-                    result.push(self.evaluate(node)?)
+                    result.push(self.evaluate(node)?.flow_unwrap())
                 }
                 Ok(Flow::Value(Value::List(result)))
             },
@@ -400,7 +400,7 @@ impl Interpret {
                         Flow::Value(Value::Number(index)) => {
                             let index = format_to_usize(index, &self.expression, start, end)?;
                             match list.get(index) {
-                                Some(value) => Ok(value.clone()),
+                                Some(value) => Ok(Flow::Value(value.clone())),
                                 None => {
                                     let (start, end) = (*start, *end);
                                     let maximum = if !list.is_empty() {
@@ -486,18 +486,22 @@ impl Interpret {
                     )));
                 }
                 for (arguments, field) in arguments.iter().zip(fields.iter()) {
-                    objects.insert(arguments.value(), self.evaluate(field)?);
+                    let field = match self.evaluate(field)? {
+                        Flow::Value(value) => value,
+                        _ => unreachable!(),
+                    };
+                    objects.insert(arguments.value(), field);
                 }
                 let maximum = *self.objects.keys().max().unwrap_or(&0) + 1;
                 if !self.variables.is_empty() {
                     let length = self.variables.len() - 1;
                     self.variables[length]
-                        .insert(identifier.value(), Flow::Value(Value::Object(maximum)));
+                        .insert(identifier.value(), Value::Object(maximum));
                     self.objects.insert(maximum, objects.clone());
                     return Ok(Flow::Value(Value::Object(maximum)));
                 }
                 let mut hashmap = HashMap::new();
-                hashmap.insert(identifier.value(), Flow::Value(Value::Object(maximum)));
+                hashmap.insert(identifier.value(), Value::Object(maximum));
                 self.variables.push(hashmap);
                 self.objects.insert(maximum, objects.clone());
                 Ok(Flow::Value(Value::Object(maximum)))
@@ -507,7 +511,7 @@ impl Interpret {
                 match evaluated {
                     Flow::Value(Value::Object(id)) => {
                         match self.objects.get_mut(&id).unwrap().get(&attribute.value()) {
-                            Some(flow) => Ok(flow.clone()),
+                            Some(value) => Ok(Flow::Value(value.clone())),
                             None => {
                                 let (start, end) = attribute.info();
                                 Err(InterpretError::InvalidCall(error(
@@ -549,20 +553,23 @@ impl Interpret {
                 }
                 Ok(Flow::Value(Nothing))
             }
-            Node::For(variable, iterable, body, _, _) => {
+            Node::For(variables, iterable, body, start, end) => {
                 let length = self.variables.len() - 1;
                 match self.evaluate(iterable)? {
                     Flow::Value(Value::List(list)) => {
+                        if variables.len() != 1 {
+                            return Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("expected 1 variable, got {}.", variables.len()))))
+                        }
                         for value in list {
                             if self.variables.is_empty() {
                                 self.variables.push(HashMap::new());
-                                self.variables[length].insert(variable.value(), value.clone());
+                                self.variables[length].insert(variables[0].value(), value.clone());
                             }
                             else {
-                                self.variables[length].insert(variable.value(), value.clone());
+                                self.variables[length].insert(variables[0].value(), value.clone());
                             }
                             let result = self.evaluate(body)?;
-                            self.variables[length].remove(&variable.value());
+                            self.variables[length].remove(&variables[0].value());
                             if result.option_break() {
                                 break;
                             }
@@ -575,16 +582,20 @@ impl Interpret {
                         }
                     },
                     Flow::Value(Value::String(string)) => {
+                        if variables.len() != 1 {
+                            let (start, end) = variables[0].info();
+                            return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected 1 variable, got {}.", variables.len()))))
+                        }
                         for char in string.chars() {
                             if self.variables.is_empty() {
                                 self.variables.push(HashMap::new());
-                                self.variables[length].insert(variable.value(), Flow::Value(Value::String(char.to_string())));
+                                self.variables[length].insert(variables[0].value(), Value::String(char.to_string()));
                             }
                             else {
-                                self.variables[length].insert(variable.value(), Flow::Value(Value::String(char.to_string())));
+                                self.variables[length].insert(variables[0].value(), Value::String(char.to_string()));
                             }
                             let result = self.evaluate(body)?;
-                            self.variables[length].remove(&variable.value());
+                            self.variables[length].remove(&variables[0].value());
                             if result.option_break() {
                                 break;
                             }
@@ -597,15 +608,34 @@ impl Interpret {
                         }
                     },
                     Flow::Value(Value::Object(id)) => {
-                        let object: HashMap<String, Flow> = self.objects.get(&id).unwrap().clone();
+                        if variables.len() > 2 {
+                            return Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("expected 1 or 2 variable, got {}.", variables.len()))))
+                        }
+                        let object = self.objects.get(&id).unwrap().clone();
                         for (name, attribute) in object {
                             if self.variables.is_empty() {
                                 self.variables.push(HashMap::new());
                             }
-                            self.variables[length].insert(variable.value(), attribute);
+                            if variables.len() == 1 {
+                                let mut hashmap = HashMap::new();
+                                hashmap.insert(Value::String(name.clone()), attribute);
+                                self.variables[length].insert(variables[0].value(), Value::Dict(hashmap));
+                            }
+                            else {
+                                self.variables[length].insert(variables[0].value(), Value::String(name.clone()));
+                                self.variables[length].insert(variables[1].value(), attribute);
+                            }
                             let result = self.evaluate(body)?;
-                            self.objects.get_mut(&id).unwrap().insert(name, self.variables[length].get(&variable.value()).unwrap().clone());
-                            self.variables[length].remove(&variable.value());
+                            if variables.len() == 1 {
+                                self.objects.get_mut(&id).unwrap().insert(name, self.variables[length].get(&variables[0].value()).unwrap().clone());
+                                self.variables[length].remove(&variables[0].value());
+                            }
+                            else {
+                                self.objects.get_mut(&id).unwrap().insert(name.clone(), self.variables[length].get(&variables[0].value()).unwrap().clone());
+                                self.objects.get_mut(&id).unwrap().insert(name, self.variables[length].get(&variables[1].value()).unwrap().clone());
+                                self.variables[length].remove(&variables[0].value());
+                                self.variables[length].remove(&variables[1].value());
+                            }
                             if result.option_break() {
                                 break;
                             }
@@ -617,6 +647,30 @@ impl Interpret {
                             }
                         };
                     },
+                    Flow::Value(Value::Dict(dict)) => {
+                        if variables.len() != 2 {
+                            return Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("expected 2 variable, got {}.", variables.len()))))
+                        }
+                        for (key, value) in dict {
+                            if self.variables.is_empty() {
+                                self.variables.push(HashMap::new());
+                            }
+                            self.variables[length].insert(variables[0].value(), key);
+                            self.variables[length].insert(variables[1].value(), value);
+                            let result = self.evaluate(body)?;
+                            self.variables[length].remove(&variables[0].value());
+                            self.variables[length].remove(&variables[1].value());
+                            if result.option_break() {
+                                break;
+                            }
+                            if result.option_continue() {
+                                continue;
+                            }
+                            if result.option_return() {
+                                return Ok(result);
+                            }
+                        }
+                    }
                     _=> unreachable!()
                 }
                 Ok(Flow::Value(Nothing))
@@ -928,7 +982,7 @@ impl Interpret {
         }
         for scope in self.variables.iter().rev() {
             if let Some(flow) = scope.get(variable) {
-                return Ok(flow.clone());
+                return Ok(Flow::Value(flow.clone()));
             }
         }
         Err(InterpretError::InvalidVariable(format!(
@@ -967,18 +1021,15 @@ fn format_to_usize(
     }
 }
 
-fn convert(list: Vec<Flow>) -> Vec<Node> {
+fn convert(list: Vec<Value>) -> Vec<Node> {
     let mut converted = Vec::new();
-    for flow in list {
-        match flow {
-            Flow::Value(value) => match value {
-                Value::Number(number) => converted.push(Node::Number(number, 0, 0)),
-                Value::Bool(bool) => converted.push(Node::Bool(bool, 0, 0)),
-                Value::String(string) => converted.push(Node::String(string, 0, 0)),
-                Value::List(list) => converted.push(Node::List(convert(list), 0, 0)),
-                Nothing => converted.push(Node::Nothing(0, 0)),
-                _ => unreachable!(),
-            },
+    for value in list {
+        match value {
+            Value::Number(number) => converted.push(Node::Number(number, 0, 0)),
+            Value::Bool(bool) => converted.push(Node::Bool(bool, 0, 0)),
+            Value::String(string) => converted.push(Node::String(string, 0, 0)),
+            Value::List(list) => converted.push(Node::List(convert(list), 0, 0)),
+            Nothing => converted.push(Node::Nothing(0, 0)),
             _ => unreachable!(),
         }
     }
