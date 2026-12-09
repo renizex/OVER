@@ -1,15 +1,15 @@
-use crate::errors::InterpretError;
+use crate::errors::{error, InterpretError};
 use crate::flow::{Value};
 
-pub fn plus(a: Value, b: Value) -> Result<Value, InterpretError> {
+pub fn plus(a: Value, b: Value, start: usize, end: usize, expression: &str) -> Result<Value, InterpretError> {
     match (&a, &b) {
         (Value::Number(a), Value::Number(b)) => Ok(Value::Number(a + b)),
         (Value::String(a), Value::String(b)) => Ok(Value::String(a.to_owned() + b)),
-        _ => Err(InterpretError::InvalidType(format!(
-            "ERROR: expected {}, got {}.",
+        _ => Err(InterpretError::InvalidType(error(expression, start, end, format!(
+            "expected {}, got {}.",
             a.type_name(),
             b.type_name()
-        ))),
+        )))),
     }
 }
 
@@ -21,20 +21,20 @@ pub fn multiply(a: f64, b: f64) -> f64 {
     a * b
 }
 
-pub fn divide(a: f64, b: f64) -> Result<f64, InterpretError> {
+pub fn divide(a: f64, b: f64, start: usize, end: usize, expression: &str) -> Result<f64, InterpretError> {
     if b == 0.0 {
-        return Err(InterpretError::DivisionByZero(String::from(
-            "ERROR: division by zero.",
-        )));
+        return Err(InterpretError::DivisionByZero(error(expression, start, end, String::from(
+            "division by zero.",
+        ))));
     };
     Ok(a / b)
 }
 
-pub fn modulo(a: f64, b: f64) -> Result<f64, InterpretError> {
+pub fn modulo(a: f64, b: f64, start: usize, end: usize, expression: &str) -> Result<f64, InterpretError> {
     if b == 0.0 {
-        return Err(InterpretError::DivisionByZero(String::from(
-            "ERROR: division by zero.",
-        )));
+        return Err(InterpretError::DivisionByZero(error(expression, start, end, String::from(
+            "division by zero.",
+        ))));
     };
     Ok(a % b)
 }
@@ -51,18 +51,18 @@ pub fn less(a: f64, b: f64) -> bool {
     a < b
 }
 
-pub fn equal(a: Value, b: Value) -> Result<bool, InterpretError> {
+pub fn equal(a: Value, b: Value, start: usize, end: usize, expression: &str) -> Result<bool, InterpretError> {
     match (&a, &b) {
         (Value::Number(a), Value::Number(b)) => Ok(a == b),
         (Value::String(a), Value::String(b)) => Ok(a == b),
         (Value::Bool(a), Value::Bool(b)) => Ok(a == b),
         (Value::Object(a), Value::Object(b)) => Ok(a == b),
         (Value::List(a), Value::List(b)) => Ok(a == b),
-        _ => Err(InterpretError::InvalidType(format!(
-            "ERROR: expected {}, got {}.",
+        _ => Err(InterpretError::InvalidType(error(expression, start, end, format!(
+            "expected {}, got {}.",
             a.type_name(),
             b.type_name()
-        ))),
+        )))),
     }
 }
 
@@ -74,18 +74,18 @@ pub fn less_equal(a: f64, b: f64) -> bool {
     a <= b
 }
 
-pub fn is_in(a: Value, b: Value) -> Result<bool, InterpretError> {
+pub fn is_in(a: Value, b: Value, start: usize, end: usize, expression: &str) -> Result<bool, InterpretError> {
     match b {
         Value::List(list) => Ok(list.contains(&a)),
         Value::String(string) => {
             let a = a.expect_string()?;
             Ok(string.contains(&a))
         },
-        _=> Err(InterpretError::InvalidType(format!("{} cannot be in {}", a.type_name(), b.type_name())))
+        _=> Err(InterpretError::InvalidType(error(expression, start, end, format!("{} cannot be in {}", a.type_name(), b.type_name()))))
     }
 }
 
-pub fn range_exclusive(a: f64, b: f64) -> Result<Vec<Value>, InterpretError> {
+pub fn range_exclusive(a: f64, b: f64) -> Vec<Value> {
     let mut vec = Vec::new();
     let a = a as isize;
     let b = b as isize;
@@ -93,13 +93,13 @@ pub fn range_exclusive(a: f64, b: f64) -> Result<Vec<Value>, InterpretError> {
         for number in a..b {
             vec.push(Value::Number(number as f64));
         }
-        return Ok(vec);
+        return vec;
     }
     for number in (b + 1)..=a {
         vec.push(Value::Number(number as f64));
     }
     vec.reverse();
-    Ok(vec)
+    vec
 }
 
 pub fn or(a: bool, b: bool) -> bool {

@@ -111,7 +111,7 @@ impl Value {
             Value::Object(value) => format!("{:?}", value),
             Value::Number(value) => value.to_string(),
             Value::Bool(value) => value.to_string(),
-            Value::String(value) => "\"".to_owned() + value + "\"",
+            Value::String(value) => value.clone(),
             Value::Nothing => String::from("nothing"),
             Value::List(list) => {
                 let list: Vec<String> = list
@@ -137,7 +137,7 @@ impl Value {
         match self {
             Value::Number(value) => Ok(*value),
             _ => Err(InterpretError::UnexpectedValue(format!(
-                "ERROR: expected number, got {}.",
+                "expected number, got {}.",
                 self.type_name()
             ))),
         }
@@ -147,7 +147,7 @@ impl Value {
         match self {
             Value::Bool(value) => Ok(*value),
             _ => Err(InterpretError::UnexpectedValue(format!(
-                "ERROR: expected bool, got {}.",
+                "expected bool, got {}.",
                 self.type_name()
             ))),
         }
@@ -157,7 +157,7 @@ impl Value {
         match self {
             Value::String(value) => Ok(value.clone()),
             _ => Err(InterpretError::UnexpectedValue(format!(
-                "ERROR: expected string, got {}.",
+                "expected string, got {}.",
                 self.type_name()
             ))),
         }

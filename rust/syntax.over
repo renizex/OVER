@@ -1,0 +1,57 @@
+x = 1
+x = nothing
+x = false
+x = true
+x = "shit"
+x = [1, 2, [3, 4, [5, 6]]]
+for number in x {}
+x = {"1": 2, "3": 4, "4": {"5": 6}}
+for key, value in x {}
+class Some{dmg, hp}
+methods for Some {
+    method(some, amount) {
+        some.hp += amount
+        return true
+    }
+}
+x = Some{100, 200}
+for attr in x {}
+for name, value in x {}
+x.method(100) || method(x, 100) && x.method(100)
+print(2 + 2)
+x = input("> ")
+if !(x == "") || x != "" {
+    for char in x {
+        char
+    }
+}
+x = 0
+while x < 100 {
+    loop {
+        x += 1
+        break
+    }
+    if x < 999 {
+        continue
+    }
+    x += 1
+    if x > 60 {break}
+}
+else {
+    x += 67
+}
+
+function factorial(number) {
+    if number <= 1 {
+        return 1
+    }
+    return number * factorial(number - 1)
+}
+
+
+
+print("hello " + "world")
+
+class Victim {number}
+class Uppervictim {victim}
+uppervictim = Uppervictim{victim{100}}

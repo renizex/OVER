@@ -35,8 +35,9 @@ impl Interpret {
         right: Value,
         node: &Node,
     ) -> Result<Flow, InterpretError> {
+        let (start, end) = node.info();
         match operator {
-            Token::Plus(_, _) => Ok(Flow::Value(plus(left, right)?)),
+            Token::Plus(_, _) => Ok(Flow::Value(plus(left, right, start, end, &self.expression)?)),
             Token::Minus(_, _) => {
                 let a: f64 = left.expect_number()?;
                 let b: f64 = right.expect_number()?;
@@ -50,12 +51,12 @@ impl Interpret {
             Token::Divide(_, _) => {
                 let a: f64 = left.expect_number()?;
                 let b: f64 = right.expect_number()?;
-                Ok(Flow::Value(Value::Number(divide(a, b)?)))
+                Ok(Flow::Value(Value::Number(divide(a, b, start, end, &self.expression)?)))
             },
             Token::Modulo(_, _) => {
                 let a: f64 = left.expect_number()?;
                 let b: f64 = right.expect_number()?;
-                Ok(Flow::Value(Value::Number(modulo(a, b)?)))
+                Ok(Flow::Value(Value::Number(modulo(a, b, start, end, &self.expression)?)))
             }
             Token::Greater(_, _) => {
                 let a: f64 = left.expect_number()?;
@@ -67,7 +68,7 @@ impl Interpret {
                 let b: f64 = right.expect_number()?;
                 Ok(Flow::Value(Value::Bool(less(a, b))))
             }
-            Token::Equal(_, _) => Ok(Flow::Value(Value::Bool(equal(left, right)?))),
+            Token::Equal(_, _) => Ok(Flow::Value(Value::Bool(equal(left, right, start, end, &self.expression)?))),
             Token::GreaterEqual(_, _) => {
                 let a: f64 = left.expect_number()?;
                 let b: f64 = right.expect_number()?;
@@ -78,14 +79,14 @@ impl Interpret {
                 let b: f64 = right.expect_number()?;
                 Ok(Flow::Value(Value::Bool(less_equal(a, b))))
             }
-            Token::NotEqual(_, _) => Ok(Flow::Value(Value::Bool(!equal(left, right)?))),
+            Token::NotEqual(_, _) => Ok(Flow::Value(Value::Bool(!equal(left, right, start, end, &self.expression)?))),
             Token::In(_, _) => {
-                Ok(Flow::Value(Value::Bool(is_in(left, right)?)))
+                Ok(Flow::Value(Value::Bool(is_in(left, right, start, end, &self.expression)?)))
             },
             Token::Range(_, _) => {
                 let a: f64 = left.expect_number()?;
                 let b: f64 = right.expect_number()?;
-                Ok(Flow::Value(Value::List(range_exclusive(a, b)?)))
+                Ok(Flow::Value(Value::List(range_exclusive(a, b))))
             },
             Token::Or(_, _) => {
                 let a = left.expect_bool()?;
@@ -112,7 +113,7 @@ impl Interpret {
     fn evaluate(&mut self, node: &Node) -> Result<Flow, InterpretError> {
         match node {
             Node::Number(value, _, _) => Ok(Flow::Value(Value::Number(*value))),
-            Node::Identifier(value, _, _) => Ok(self.resolve_variable(value)?),
+            Node::Identifier(value, _, _) => { let (start, end) = node.info(); Ok(Flow::Value(self.resolve_variable(value, start, end)?))},
             Node::String(value, _, _) => Ok(Flow::Value(Value::String(value.clone()))),
             Node::Nothing(_, _) => Ok(Flow::Value(Nothing)),
             Node::Binary(left, operator, right) => {
@@ -138,8 +139,9 @@ impl Interpret {
                         Ok(Flow::Value(evaluated_expression))
                     }
                     Node::AttributeCall(object, attribute, start, end) => {
-                        if let Flow::Value(Value::Object(id)) =
-                            self.resolve_variable(&object.value())?
+                        let (start_object, end_object) = object.info();
+                        if let Value::Object(id) =
+                            self.resolve_variable(&object.value(), start_object, end_object)?
                         {
                             self.objects
                                 .get_mut(&id)
@@ -173,14 +175,14 @@ impl Interpret {
                     Ok(Flow::Value(Nothing))
                 }
             }
-            Node::While(condition, body, elsebody, _, _) => {
+            Node::While(condition, body, elsebody, start, end) => {
                 let mut last_result: Flow = Flow::Value(Nothing);
                 let mut count: i32 = 0;
                 while self.evaluate(condition)?.flow_unwrap().expect_bool()? {
                     if count >= 1000000 {
-                        return Err(InterpretError::ExecutionLimit(String::from(
-                            "ERROR: execution limit exceed.",
-                        )));
+                        return Err(InterpretError::ExecutionLimit(error(&self.expression, *start, *end, String::from(
+                            "execution limit exceed.",
+                        ))));
                     }
                     let result: Flow = self.evaluate(body)?;
                     count += 1;
@@ -200,13 +202,13 @@ impl Interpret {
                 }
                 Ok(last_result)
             }
-            Node::Loop(body, _, _) => {
+            Node::Loop(body, start, end) => {
                 let mut count: i32 = 0;
                 loop {
                     if count >= 1000000 {
-                        return Err(InterpretError::ExecutionLimit(String::from(
-                            "ERROR: execution limit exceed.",
-                        )));
+                        return Err(InterpretError::ExecutionLimit(error(&self.expression, *start, *end, String::from(
+                            "execution limit exceed.",
+                        ))));
                     }
                     let result: Flow = self.evaluate(body)?;
                     count += 1;
@@ -280,12 +282,12 @@ impl Interpret {
                         print!("{}", self.evaluate(some)?.display());
                         std::io::stdout()
                             .flush()
-                            .map_err(|error| InterpretError::UnexpectedValue(error.to_string()))?;
+                            .map_err(|msg| InterpretError::UnexpectedValue(error(&self.expression, *start, *end, msg.to_string())))?;
                     }
                     let mut input = String::new();
                     std::io::stdin()
                         .read_line(&mut input)
-                        .map_err(|error| InterpretError::UnexpectedValue(error.to_string()))?;
+                        .map_err(|msg| InterpretError::UnexpectedValue(error(&self.expression, *start, *end, msg.to_string())))?;
                     return Ok(Flow::Value(Value::String(
                         input.replace("\n", "").replace("\r", ""),
                     )));
@@ -627,7 +629,11 @@ impl Interpret {
                             }
                             let result = self.evaluate(body)?;
                             if variables.len() == 1 {
-                                self.objects.get_mut(&id).unwrap().insert(name, self.variables[length].get(&variables[0].value()).unwrap().clone());
+                                let hashmap = match self.variables[length].get(&variables[0].value()).unwrap() {
+                                    Value::Dict(hashmap) => hashmap.values().next().unwrap().clone(),
+                                    _=> unreachable!()
+                                };
+                                self.objects.get_mut(&id).unwrap().insert(name, hashmap);
                                 self.variables[length].remove(&variables[0].value());
                             }
                             else {
@@ -974,20 +980,22 @@ impl Interpret {
     fn resolve_variable(
         &self,
         variable: &str,
-    ) -> Result<Flow, InterpretError> {
+        start: usize,
+        end: usize,
+    ) -> Result<Value, InterpretError> {
         if self.variables.is_empty() {
-            return Err(InterpretError::InvalidVariable(format!(
-                "ERROR: variable '{variable}' does not exist.\nif stuck, try to input in one line.\nexample: x = 5 y = x x * y"
-            )));
+            return Err(InterpretError::InvalidVariable(error(&self.expression, start, end, format!(
+                "variable '{variable}' does not exist."
+            ))))
         }
         for scope in self.variables.iter().rev() {
             if let Some(flow) = scope.get(variable) {
-                return Ok(Flow::Value(flow.clone()));
+                return Ok(flow.clone());
             }
         }
-        Err(InterpretError::InvalidVariable(format!(
-            "ERROR: variable '{variable}' does not exist.\nif stuck, try to input in one line.\nexample: x = 5 y = x x * y"
-        )))
+        Err(InterpretError::InvalidVariable(error(&self.expression, start, end, format!(
+            "variable '{variable}' does not exist."
+        ))))
     }
 
 }

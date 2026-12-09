@@ -9,5 +9,5 @@ function random_number(min, max) {
 }
 
 function random_choose(list) {
-    return list[random_number(0, list.length() - 1)]
+    return list[random_number(0, list:length() - 1)]
 }

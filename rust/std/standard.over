@@ -13,8 +13,8 @@ function abs(number) {
     return -number
 }
 
-function is_empty(list) {
-    return (list == [])
+function is_empty(something) {
+    return (something == [])
 }
 
 function min(list) {
@@ -39,9 +39,9 @@ function max(list) {
 
 function reverse(list) {
     reversed = []
-    index = list.length() - 1
+    index = list:length() - 1
     while index >= 0 {
-        reversed.append(list[index])
+        reversed:append(list[index])
         index -= 1
     }
     return reversed
@@ -51,17 +51,17 @@ function sort(list) {
     sorted = []
     stack = []
     for number in list {
-        if sorted.is_empty() {
-            sorted.append(number)
+        if sorted:is_empty() {
+            sorted:append(number)
             continue
         }
-        while sorted[sorted.length() - 1] > number {
-            stack.append(sorted.pop())
-            if sorted.is_empty() {break}
+        while sorted[sorted:length() - 1] > number {
+            stack:append(sorted:pop())
+            if sorted:is_empty() {break}
         }
-        sorted.append(number)
-        while !stack.is_empty() {
-            sorted.append(stack.pop())
+        sorted:append(number)
+        while !stack:is_empty() {
+            sorted:append(stack:pop())
             }
     }
     return sorted
