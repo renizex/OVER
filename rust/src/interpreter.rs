@@ -7,6 +7,7 @@ use crate::tokens::Token;
 use std::collections::HashMap;
 use std::io::Write;
 use std::time::{SystemTime, UNIX_EPOCH};
+use itertools::enumerate;
 
 pub fn interpret(node: &Node, expression: &str) -> Result<Flow, InterpretError> {
     let mut interpret = Interpret {
@@ -556,22 +557,23 @@ impl Interpret {
                 Ok(Flow::Value(Nothing))
             }
             Node::For(variables, iterable, body, start, end) => {
+                let variable_name = variables[0].value();
+                let iterable_name = iterable.value();
                 let length = self.variables.len() - 1;
+                if self.variables.is_empty() {
+                    self.variables.push(HashMap::new());
+                }
                 match self.evaluate(iterable)? {
-                    Flow::Value(Value::List(list)) => {
+                    Flow::Value(Value::List(mut list)) => {
                         if variables.len() != 1 {
                             return Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("expected 1 variable, got {}.", variables.len()))))
                         }
-                        for value in list {
-                            if self.variables.is_empty() {
-                                self.variables.push(HashMap::new());
-                                self.variables[length].insert(variables[0].value(), value.clone());
-                            }
-                            else {
-                                self.variables[length].insert(variables[0].value(), value.clone());
-                            }
+                        for (index, value) in enumerate(list.clone()) {
+                            let variable_name = variables[0].value();
+                            self.variables[length].insert(variable_name.clone(), value.clone());
                             let result = self.evaluate(body)?;
-                            self.variables[length].remove(&variables[0].value());
+                            let new_value = self.variables[length].remove(&variable_name).unwrap();
+                            list[index] = new_value;
                             if result.option_break() {
                                 break;
                             }
@@ -579,25 +581,30 @@ impl Interpret {
                                 continue;
                             }
                             if result.option_return() {
+                                self.variables[length].insert(iterable_name, Value::List(list));
                                 return Ok(result);
                             }
                         }
+                        self.variables[length].insert(iterable_name, Value::List(list));
                     },
                     Flow::Value(Value::String(string)) => {
+                        let mut new_string = String::new();
                         if variables.len() != 1 {
-                            let (start, end) = variables[0].info();
+                            let (start, _) = variables[0].info();
+                            let (_, end) = variables[variables.len() -1].info();
                             return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected 1 variable, got {}.", variables.len()))))
                         }
                         for char in string.chars() {
-                            if self.variables.is_empty() {
-                                self.variables.push(HashMap::new());
-                                self.variables[length].insert(variables[0].value(), Value::String(char.to_string()));
-                            }
-                            else {
-                                self.variables[length].insert(variables[0].value(), Value::String(char.to_string()));
-                            }
+                            self.variables[length].insert(variable_name.clone(), Value::String(char.to_string()));
                             let result = self.evaluate(body)?;
-                            self.variables[length].remove(&variables[0].value());
+                            let new_char = match self.variables[length].remove(&variable_name).unwrap() {
+                                Value::String(char) => char,
+                                value => {
+                                    let (start, end) = body.info();
+                                    return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected string, got {}.", value.type_name()))))
+                                }
+                            };
+                            new_string.push_str(&new_char);
                             if result.option_break() {
                                 break;
                             }
@@ -605,42 +612,40 @@ impl Interpret {
                                 continue;
                             }
                             if result.option_return() {
+                                self.variables[length].insert(iterable_name, Value::String(new_string));
                                 return Ok(result);
                             }
                         }
+                        self.variables[length].insert(iterable_name, Value::String(new_string));
                     },
                     Flow::Value(Value::Object(id)) => {
                         if variables.len() > 2 {
-                            return Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("expected 1 or 2 variable, got {}.", variables.len()))))
+                            let (start, _) = variables[0].info();
+                            let (_, end) = variables[variables.len() -1].info();
+                            return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected 1 or 2 variable, got {}.", variables.len()))))
                         }
-                        let object = self.objects.get(&id).unwrap().clone();
-                        for (name, attribute) in object {
-                            if self.variables.is_empty() {
-                                self.variables.push(HashMap::new());
-                            }
+                        let mut object = self.objects.get(&id).unwrap().clone();
+                        for (name, attribute) in object.clone() {
                             if variables.len() == 1 {
                                 let mut hashmap = HashMap::new();
-                                hashmap.insert(Value::String(name.clone()), attribute);
+                                hashmap.insert(Value::String(name.clone()), attribute.clone());
                                 self.variables[length].insert(variables[0].value(), Value::Dict(hashmap));
                             }
                             else {
                                 self.variables[length].insert(variables[0].value(), Value::String(name.clone()));
-                                self.variables[length].insert(variables[1].value(), attribute);
+                                self.variables[length].insert(variables[1].value(), attribute.clone());
                             }
                             let result = self.evaluate(body)?;
                             if variables.len() == 1 {
-                                let hashmap = match self.variables[length].get(&variables[0].value()).unwrap() {
-                                    Value::Dict(hashmap) => hashmap.values().next().unwrap().clone(),
+                                let value = match self.variables[length].remove(&variables[0].value()).unwrap() {
+                                    Value::Dict(hashmap) => hashmap.into_values().next().unwrap(),
                                     _=> unreachable!()
                                 };
-                                self.objects.get_mut(&id).unwrap().insert(name, hashmap);
-                                self.variables[length].remove(&variables[0].value());
+                                object.insert(name, value);
                             }
                             else {
-                                self.objects.get_mut(&id).unwrap().insert(name.clone(), self.variables[length].get(&variables[0].value()).unwrap().clone());
-                                self.objects.get_mut(&id).unwrap().insert(name, self.variables[length].get(&variables[1].value()).unwrap().clone());
+                                object.insert(name, self.variables[length].remove(&variables[1].value()).unwrap());
                                 self.variables[length].remove(&variables[0].value());
-                                self.variables[length].remove(&variables[1].value());
                             }
                             if result.option_break() {
                                 break;
@@ -649,23 +654,48 @@ impl Interpret {
                                 continue;
                             }
                             if result.option_return() {
+                                self.objects.insert(id, object);
                                 return Ok(result);
                             }
                         };
+                        self.objects.insert(id, object);
                     },
                     Flow::Value(Value::Dict(dict)) => {
-                        if variables.len() != 2 {
-                            return Err(InterpretError::InvalidCall(error(&self.expression, *start, *end, format!("expected 2 variable, got {}.", variables.len()))))
+                        if variables.len() > 2 {
+                            let (start, _) = variables[0].info();
+                            let (_, end) = variables[variables.len() -1].info();
+                            return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected 1 or 2 variable, got {}.", variables.len()))))
                         }
                         for (key, value) in dict {
-                            if self.variables.is_empty() {
-                                self.variables.push(HashMap::new());
+                            if variables.len() == 2 {
+                                self.variables[length].insert(variables[0].value(), key.clone());
+                                self.variables[length].insert(variables[1].value(), value);
                             }
-                            self.variables[length].insert(variables[0].value(), key);
-                            self.variables[length].insert(variables[1].value(), value);
+                            else {
+                                let mut hashmap = HashMap::new();
+                                hashmap.insert(key.clone(), value);
+                                self.variables[length].insert(variables[0].value(), Value::Dict(hashmap));
+                            }
                             let result = self.evaluate(body)?;
-                            self.variables[length].remove(&variables[0].value());
-                            self.variables[length].remove(&variables[1].value());
+                            if variables.len() == 2 {
+                                let new_value = self.variables[length].remove(&variables[1].value()).unwrap();
+                                let dict = match self.variables[length].get_mut(&iterable.value()).unwrap() {
+                                    Value::Dict(dict) => dict,
+                                    _=> unreachable!()
+                                };
+                                dict.insert(key, new_value);
+                            }
+                            else {
+                                let value = match self.variables[length].remove(&variables[0].value()).unwrap() {
+                                    Value::Dict(hashmap) => hashmap.into_values().next().unwrap(),
+                                    _=> unreachable!()
+                                };
+                                let dict = match self.variables[length].get_mut(&iterable.value()).unwrap() {
+                                    Value::Dict(dict) => dict,
+                                    _=> unreachable!()
+                                };
+                                dict.insert(key, value);
+                            }
                             if result.option_break() {
                                 break;
                             }

@@ -286,14 +286,14 @@ impl Parser {
     }
 
     fn parse_block(&mut self) -> Result<Node, ParseError> {
+        let start = self.get_end() - 1;
         self.consume(&["{"])?;
-        let start = self.current_index;
         let mut nodes = Vec::new();
         while self.optional(&["}"]).is_none() {
             nodes.push(self.parse_statement()?);
         }
         self.consume(&["}"])?;
-        Ok(Node::Block(nodes, start, self.current_index))
+        Ok(Node::Block(nodes, start, self.get_end()))
     }
 
     fn parse_statement(&mut self) -> Result<Node, ParseError> {
