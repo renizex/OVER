@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use crate::errors::{error, InterpretError};
 use crate::flow::{Flow, Value};
 use crate::flow::Value::Nothing;
-use crate::interpreter::interpret::{format_to_usize, Interpret};
+use crate::interpreter::core::{Interpret};
 use crate::nodes::Node;
 
 impl Interpret {
@@ -45,7 +45,7 @@ impl Interpret {
         match &flow {
             Flow::Value(Value::List(list)) => match index {
                 Flow::Value(Value::Number(index)) => {
-                    let index = crate::interpreter::interpret::format_to_usize(index, &self.expression, start, end)?;
+                    let index = crate::interpreter::core::format_to_usize(index, &self.expression, start, end)?;
                     match list.get(index) {
                         Some(value) => Ok(Flow::Value(value.clone())),
                         None => {

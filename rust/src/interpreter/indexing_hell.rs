@@ -1,9 +1,9 @@
 use crate::errors::{error, InterpretError};
 use crate::flow::{Flow, Value};
 use crate::flow::Value::Nothing;
-use crate::interpreter::interpret::{format_to_usize, Interpret};
+use crate::interpreter::core::{format_to_usize, Interpret};
 use crate::nodes::Node;
-
+type ParseResult = ((Option<Node>, Vec<Node>), String);
 impl Interpret {
     pub(crate) fn builtin_pop(&mut self, arguments: &[Node], identifier: &Node) -> Result<Flow, InterpretError> {
         if arguments.len() > 1 {
@@ -34,7 +34,7 @@ impl Interpret {
         &mut self,
         identifier: &Node,
         indices: &mut Vec<Node>,
-    ) -> Result<((Option<Node>, Vec<Node>), String), InterpretError> {
+    ) -> Result<ParseResult, InterpretError> {
         match &identifier {
             Node::Index(identifier, index, _, _) => {
                 indices.push(*index.clone());
@@ -42,7 +42,7 @@ impl Interpret {
             }
             Node::Identifier(string_identifier, _, _) => {
                 let original = match self.evaluate(identifier)? {
-                    Flow::Value(Value::List(list)) => crate::interpreter::interpret::convert(list),
+                    Flow::Value(Value::List(list)) => crate::interpreter::core::convert(list),
                     _ => unreachable!(),
                 };
                 indices.reverse();
@@ -117,7 +117,7 @@ impl Interpret {
             Some(node) => match node.clone() {
                 Node::Identifier(identifier, _, _) => {
                     let mut list = match self.evaluate(&node)? {
-                        Flow::Value(Value::List(list)) => crate::interpreter::interpret::convert(list),
+                        Flow::Value(Value::List(list)) => crate::interpreter::core::convert(list),
                         _ => unreachable!(),
                     };
                     list.push(argument);
@@ -164,7 +164,7 @@ impl Interpret {
             }
             Node::Identifier(string_identifier, _, _) => {
                 let original = match self.evaluate(identifier)? {
-                    Flow::Value(Value::List(list)) => crate::interpreter::interpret::convert(list),
+                    Flow::Value(Value::List(list)) => crate::interpreter::core::convert(list),
                     _ => unreachable!(),
                 };
                 indices.reverse();
@@ -185,7 +185,7 @@ impl Interpret {
             }
             Node::Identifier(string_identifier, _, _) => {
                 let original = match self.evaluate(identifier)? {
-                    Flow::Value(Value::List(list)) => crate::interpreter::interpret::convert(list),
+                    Flow::Value(Value::List(list)) => crate::interpreter::core::convert(list),
                     _ => unreachable!(),
                 };
                 indices.reverse();

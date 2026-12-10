@@ -1,6 +1,6 @@
-use over::interpreter::interpret;
+use over::interpreter::core::interpret;
 use over::lexer::lex;
-use over::parser::parse;
+use over::parser::core::parse;
 
 fn run(expression: &str) -> String {
     let tokens = match lex(expression) {

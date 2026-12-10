@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::errors::{error, InterpretError};
 use crate::flow::{Flow, Value};
 use crate::flow::Value::Nothing;
-use crate::interpreter::interpret::Interpret;
+use crate::interpreter::core::Interpret;
 use crate::nodes::Node;
 
 impl Interpret {

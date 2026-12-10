@@ -1,7 +1,6 @@
 pub mod binary;
-pub mod interpret;
+pub mod core;
 pub mod functions;
-pub mod loops;
 pub mod classes;
 pub mod statements;
 pub mod types;

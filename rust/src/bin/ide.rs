@@ -1,5 +1,6 @@
 use over::flow::{Flow, Value};
-use over::{interpreter, lexer, parser};
+use over::{lexer, parser};
+use over::interpreter::core;
 
 fn main() {
     let random = include_str!("../../std/random.over");
@@ -26,14 +27,14 @@ fn main() {
             return;
         }
     };
-    let node = match parser::parse(&tokens, &expression) {
+    let node = match parser::core::parse(&tokens, &expression) {
         Ok(node) => node,
         Err(error) => {
             println!("{error}\n");
             return;
         }
     };
-    let result = match interpreter::interpret(&node, &expression) {
+    let result = match core::interpret(&node, &expression) {
         Ok(result) => result,
         Err(error) => {
             println!("{error}\n");

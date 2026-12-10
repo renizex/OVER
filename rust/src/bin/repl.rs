@@ -1,6 +1,7 @@
 use over::flow::{Flow, Value};
 use over::*;
 use std::io::{self, Write};
+use over::interpreter::core;
 
 fn main() {
     let random = include_str!("/home/renizex/projects/OVER/rust/std/random.over");
@@ -37,7 +38,7 @@ fn main() {
         if debug {
             println!("\ntokens: {tokens:?}");
         }
-        let node = match parser::parse(&tokens, &expression) {
+        let node = match parser::core::parse(&tokens, &expression) {
             Ok(node) => node,
             Err(error) => {
                 println!("{error}\n");
@@ -47,7 +48,7 @@ fn main() {
         if debug {
             println!("ast: {node:?}");
         }
-        let result = match interpreter::interpret(&node, &expression) {
+        let result = match core::interpret(&node, &expression) {
             Ok(result) => result,
             Err(error) => {
                 println!("{error}\n");

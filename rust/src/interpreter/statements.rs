@@ -3,7 +3,7 @@ use itertools::enumerate;
 use crate::errors::{error, InterpretError};
 use crate::flow::{Flow, Value};
 use crate::flow::Value::Nothing;
-use crate::interpreter::interpret::Interpret;
+use crate::interpreter::core::Interpret;
 use crate::nodes::Node;
 
 impl Interpret {
@@ -17,7 +17,7 @@ impl Interpret {
             Ok(Flow::Value(Nothing))
         }
     }
-    
+
     pub fn evaluate_while(&mut self, condition: &Node, body: &Node, elsebody: &Option<Box<Node>>, start: usize, end: usize) -> Result<Flow, InterpretError> {
         let mut last_result: Flow = Flow::Value(Nothing);
         let mut count: i32 = 0;
@@ -45,7 +45,7 @@ impl Interpret {
         }
         Ok(last_result)
     }
-    
+
     pub fn evaluate_loop(&mut self, body: &Node, start: usize, end: usize) -> Result<Flow, InterpretError> {
         let mut count: i32 = 0;
         loop {
@@ -67,7 +67,7 @@ impl Interpret {
             }
         }
     }
-    
+
     pub fn evaluate_block(&mut self, nodes: &Vec<Node>) -> Result<Flow, InterpretError> {
         let mut result = Flow::Value(Nothing);
         for node in nodes {
@@ -84,8 +84,8 @@ impl Interpret {
         }
         Ok(result)
     }
-    
-    pub fn evaluate_for(&mut self, variables: &Vec<Node>, iterable: &Node, body: &Node, start: usize, end: usize) -> Result<Flow, InterpretError> {
+
+    pub fn evaluate_for(&mut self, variables: &[Node], iterable: &Node, body: &Node) -> Result<Flow, InterpretError> {
         let variable_name = variables[0].value();
         let iterable_name = iterable.value();
         let length = self.variables.len() - 1;
@@ -94,9 +94,7 @@ impl Interpret {
         }
         match self.evaluate(iterable)? {
             Flow::Value(Value::List(mut list)) => {
-                if variables.len() != 1 {
-                    return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected 1 variable, got {}.", variables.len()))))
-                }
+                self.validate(1, variables)?;
                 for (index, value) in enumerate(list.clone()) {
                     let variable_name = variables[0].value();
                     self.variables[length].insert(variable_name.clone(), value.clone());
@@ -118,11 +116,7 @@ impl Interpret {
             },
             Flow::Value(Value::String(string)) => {
                 let mut new_string = String::new();
-                if variables.len() != 1 {
-                    let (start, _) = variables[0].info();
-                    let (_, end) = variables[variables.len() -1].info();
-                    return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected 1 variable, got {}.", variables.len()))))
-                }
+                self.validate(1, variables)?;
                 for char in string.chars() {
                     self.variables[length].insert(variable_name.clone(), Value::String(char.to_string()));
                     let result = self.evaluate(body)?;
@@ -148,31 +142,22 @@ impl Interpret {
                 self.variables[length].insert(iterable_name, Value::String(new_string));
             },
             Flow::Value(Value::Object(id)) => {
-                if variables.len() > 2 {
-                    let (start, _) = variables[0].info();
-                    let (_, end) = variables[variables.len() -1].info();
-                    return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected 1 or 2 variable, got {}.", variables.len()))))
-                }
+                self.validate(2, variables)?;
                 let mut object = self.objects.get(&id).unwrap().clone();
                 for (name, attribute) in object.clone() {
                     if variables.len() == 1 {
                         let mut hashmap = HashMap::new();
                         hashmap.insert(Value::String(name.clone()), attribute.clone());
                         self.variables[length].insert(variables[0].value(), Value::Dict(hashmap));
-                    }
-                    else {
+                    } else {
                         self.variables[length].insert(variables[0].value(), Value::String(name.clone()));
                         self.variables[length].insert(variables[1].value(), attribute.clone());
                     }
                     let result = self.evaluate(body)?;
                     if variables.len() == 1 {
-                        let value = match self.variables[length].remove(&variables[0].value()).unwrap() {
-                            Value::Dict(hashmap) => hashmap.into_values().next().unwrap(),
-                            _=> unreachable!()
-                        };
+                        let value = self.get_value(variables, length)?;
                         object.insert(name, value);
-                    }
-                    else {
+                    } else {
                         object.insert(name, self.variables[length].remove(&variables[1].value()).unwrap());
                         self.variables[length].remove(&variables[0].value());
                     }
@@ -190,17 +175,12 @@ impl Interpret {
                 self.objects.insert(id, object);
             },
             Flow::Value(Value::Dict(dict)) => {
-                if variables.len() > 2 {
-                    let (start, _) = variables[0].info();
-                    let (_, end) = variables[variables.len() -1].info();
-                    return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected 1 or 2 variable, got {}.", variables.len()))))
-                }
+                self.validate(2, variables)?;
                 for (key, value) in dict {
                     if variables.len() == 2 {
                         self.variables[length].insert(variables[0].value(), key.clone());
                         self.variables[length].insert(variables[1].value(), value);
-                    }
-                    else {
+                    } else {
                         let mut hashmap = HashMap::new();
                         hashmap.insert(key.clone(), value);
                         self.variables[length].insert(variables[0].value(), Value::Dict(hashmap));
@@ -210,18 +190,14 @@ impl Interpret {
                         let new_value = self.variables[length].remove(&variables[1].value()).unwrap();
                         let dict = match self.variables[length].get_mut(&iterable.value()).unwrap() {
                             Value::Dict(dict) => dict,
-                            _=> unreachable!()
+                            _ => unreachable!()
                         };
                         dict.insert(key, new_value);
-                    }
-                    else {
-                        let value = match self.variables[length].remove(&variables[0].value()).unwrap() {
-                            Value::Dict(hashmap) => hashmap.into_values().next().unwrap(),
-                            _=> unreachable!()
-                        };
+                    } else {
+                        let value = self.get_value(variables, length)?;
                         let dict = match self.variables[length].get_mut(&iterable.value()).unwrap() {
                             Value::Dict(dict) => dict,
-                            _=> unreachable!()
+                            _ => unreachable!()
                         };
                         dict.insert(key, value);
                     }
@@ -236,8 +212,24 @@ impl Interpret {
                     }
                 }
             }
-            _=> unreachable!()
+            _ => unreachable!()
         }
         Ok(Flow::Value(Nothing))
+    }
+
+    pub fn validate(&self, valid_len: usize, variables: &[Node]) -> Result<bool, InterpretError> {
+        if variables.len() > valid_len {
+            let (start, _) = variables[0].info();
+            let (_, end) = variables[variables.len() -1].info();
+            return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected 1 or 2 variable, got {}.", variables.len()))))
+        }
+        Ok(true)
+    }
+    
+    fn get_value(&mut self, variables: &[Node], length: usize) -> Result<Value, InterpretError> {
+        match self.variables[length].remove(&variables[0].value()).unwrap() {
+            Value::Dict(hashmap) => Ok(hashmap.into_values().next().unwrap()),
+            _ => unreachable!()
+        }
     }
 }

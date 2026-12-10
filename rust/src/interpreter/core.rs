@@ -40,8 +40,8 @@ impl Interpret {
             Node::Continue(_, _) => Ok(Flow::Continue),
             Node::Block(nodes, _, _) => self.evaluate_block(nodes),
             Node::Bool(bool, _, _) => Ok(Flow::Value(Value::Bool(*bool))),
-            Node::UnaryMinus(node) => {
-                let number: f64 = self.evaluate(node)?.flow_unwrap().expect_number()?;
+            Node::UnaryMinus(node, _, _) => {
+                let number = self.evaluate(node)?.flow_unwrap().expect_number()?;
                 Ok(Flow::Value(Value::Number(unary_minus(number))))
             }
             Node::Function(identifier, _, _, _, _) => self.evaluate_function(identifier, node),
@@ -54,7 +54,7 @@ impl Interpret {
             Node::ClassCall(identifier, fields, start, end) => self.evaluate_class_call(identifier, fields, *start, *end),
             Node::AttributeCall(identifier, attribute, _, _) => self.evaluate_attribute_call(identifier, attribute),
             Node::Methods(identifier, methods, _, _) => self.evaluate_methods(identifier, methods),
-            Node::For(variables, iterable, body, start, end) => self.evaluate_for(variables, iterable, body, *start, *end),
+            Node::For(variables, iterable, body, _, _) => self.evaluate_for(variables, iterable, body),
             Node::Not(expression, _, _) => {
                 match self.evaluate(expression)? {
                     Flow::Value(Value::Bool(bool)) => Ok(Flow::Value(Value::Bool(!bool))),

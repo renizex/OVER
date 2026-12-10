@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use crate::errors::{error, InterpretError};
 use crate::flow::{Flow, Value};
-use crate::interpreter::interpret::Interpret;
+use crate::interpreter::core::Interpret;
 use crate::nodes::Node;
 use crate::operations::{and, divide, equal, greater, greater_equal, is_in, less, less_equal, minus, modulo, multiply, or, plus, range_exclusive};
 use crate::tokens::Token;

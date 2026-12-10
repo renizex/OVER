@@ -11,7 +11,7 @@ pub enum Node {
     Dict(Vec<(Node, Node)>, usize, usize),
     Binary(Box<Node>, Token, Box<Node>),
     Not(Box<Node>, usize, usize),
-    UnaryMinus(Box<Node>),
+    UnaryMinus(Box<Node>, usize, usize),
     Assignment(Box<Node>, Box<Node>, usize, usize),
     If(Box<Node>, Box<Node>, Option<Box<Node>>, usize, usize),
     While(Box<Node>, Box<Node>, Option<Box<Node>>, usize, usize),
@@ -46,7 +46,7 @@ impl Node {
                 (start, end)
             }
             Node::Not(_, start, end) => (*start, *end),
-            Node::UnaryMinus(node) => node.info(),
+            Node::UnaryMinus(_, start, end) => (*start, *end),
             Node::Assignment(_, _, start, end) => (*start, *end),
             Node::If(_, _, _, start, end) => (*start, *end),
             Node::While(_, _, _, start, end) => (*start, *end),
@@ -84,7 +84,7 @@ impl Node {
                 start + &operator.value() + &end
             }
             Node::Not(expression, _, _) => expression.value(),
-            Node::UnaryMinus(node) => "-".to_owned() + &node.value(),
+            Node::UnaryMinus(node, _, _) => "-".to_owned() + &node.value(),
             Node::Assignment(start, end, _, _) => start.value().to_owned() + "=" + &end.value(),
             Node::If(condition, body, _, _, _) => {
                 "if ".to_owned() + &condition.value() + " {\n" + &body.value() + "\n" + "}"
