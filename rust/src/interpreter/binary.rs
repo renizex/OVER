@@ -16,6 +16,12 @@ impl Interpret {
     pub fn evaluate_assignment(&mut self, variable: &Node, expression: &Node) -> Result<Flow, InterpretError> {
         let evaluated_expression = match self.evaluate(expression)? {
             Flow::Value(value) => value,
+            Flow::Break(expression) => {
+                if let Some(expression) = expression {
+                    self.evaluate(&expression)?.flow_unwrap()
+                }
+                else {Value::Nothing}
+            }
             _=> unreachable!()
         };
         match variable {

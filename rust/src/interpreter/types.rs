@@ -41,42 +41,31 @@ impl Interpret {
     
     pub fn evaluate_index(&mut self, identifier: &Node, index: &Node, start: usize, end: usize) -> Result<Flow, InterpretError> {
         let flow = self.evaluate(identifier)?;
-        let index = self.evaluate(index)?;
         match &flow {
-            Flow::Value(Value::List(list)) => match index {
-                Flow::Value(Value::Number(index)) => {
-                    let index = crate::interpreter::core::format_to_usize(index, &self.expression, start, end)?;
-                    match list.get(index) {
-                        Some(value) => Ok(Flow::Value(value.clone())),
-                        None => {
-                            let maximum = if !list.is_empty() {
-                                (list.len() - 1).to_string()
-                            } else {
-                                "list is empty".to_string()
-                            };
-                            Err(InterpretError::InvalidVariable(error(
-                                &self.expression,
-                                start,
-                                end,
-                                format!(
-                                    "index {} out of range. maximum index: {}",
-                                    index, maximum
-                                ),
-                            )))
-                        }
+            Flow::Value(Value::List(list)) => {
+                let index = self.format_to_usize(index)?;
+                match list.get(index) {
+                    Some(value) => Ok(Flow::Value(value.clone())),
+                    None => {
+                        let maximum = if !list.is_empty() {
+                            (list.len() - 1).to_string()
+                        } else {
+                            "list is empty".to_string()
+                        };
+                        Err(InterpretError::InvalidVariable(error(
+                            &self.expression,
+                            start,
+                            end,
+                            format!(
+                                "index {} out of range. maximum index: {}",
+                                index, maximum
+                            ),
+                        )))
                     }
-                }
-                _ => {
-                    Err(InterpretError::InvalidVariable(error(
-                        &self.expression,
-                        start,
-                        end,
-                        String::from("index can only be integer."),
-                    )))
                 }
             },
             Flow::Value(Value::Dict(dict)) => {
-                let index = match index {
+                let index = match self.evaluate(index)? {
                     Flow::Value(value) => value,
                     _=> return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("key can not be {}.", flow.type_name()))))
                 };
@@ -85,13 +74,20 @@ impl Interpret {
                     None => Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("key {} does not exist.", index.display()))))
                 }
             }
+            Flow::Value(Value::String(string)) => {
+                let index = self.format_to_usize(index)?;
+                match string.chars().nth(index) {
+                    Some(char) => Ok(Flow::Value(Value::String(char.to_string()))),
+                    None => Err(InterpretError::InvalidCall("gavno".to_string()))
+                }
+            },
             _ => {
                 let (start, end) = identifier.info();
                 Err(InterpretError::InvalidVariable(error(
                     &self.expression,
                     start,
                     end,
-                    format!("'{}' is not a list or dict.", flow.display()),
+                    format!("{} can not be indexed.", flow.type_name()),
                 )))
             }
         }

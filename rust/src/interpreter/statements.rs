@@ -30,7 +30,7 @@ impl Interpret {
             let result: Flow = self.evaluate(body)?;
             count += 1;
             if result.option_break() {
-                return Ok(Flow::Value(Nothing));
+                return Ok(result);
             }
             if result.option_continue() {
                 continue;
@@ -57,7 +57,7 @@ impl Interpret {
             let result: Flow = self.evaluate(body)?;
             count += 1;
             if result.option_break() {
-                return Ok(Flow::Value(Nothing));
+                break Ok(result);
             }
             if result.option_continue() {
                 continue;
@@ -73,7 +73,7 @@ impl Interpret {
         for node in nodes {
             result = self.evaluate(node)?;
             if result.option_break() {
-                return Ok(Flow::Break);
+                return Ok(result);
             }
             if result.option_continue() {
                 return Ok(Flow::Continue);
@@ -88,10 +88,10 @@ impl Interpret {
     pub fn evaluate_for(&mut self, variables: &[Node], iterable: &Node, body: &Node) -> Result<Flow, InterpretError> {
         let variable_name = variables[0].value();
         let iterable_name = iterable.value();
-        let length = self.variables.len() - 1;
         if self.variables.is_empty() {
             self.variables.push(HashMap::new());
         }
+        let length = self.variables.len() - 1;
         match self.evaluate(iterable)? {
             Flow::Value(Value::List(mut list)) => {
                 self.validate(1, variables)?;
@@ -102,14 +102,15 @@ impl Interpret {
                     let new_value = self.variables[length].remove(&variable_name).unwrap();
                     list[index] = new_value;
                     if result.option_break() {
-                        break;
+                        self.variables[length].insert(iterable_name, Value::List(list));
+                        return Ok(result)
                     }
                     if result.option_continue() {
                         continue;
                     }
                     if result.option_return() {
                         self.variables[length].insert(iterable_name, Value::List(list));
-                        return Ok(result);
+                        return Ok(result)
                     }
                 }
                 self.variables[length].insert(iterable_name, Value::List(list));

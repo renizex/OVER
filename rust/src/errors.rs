@@ -64,7 +64,8 @@ impl fmt::Display for LexError {
 
 pub fn error(expression: &str, start: usize, end: usize, msg: String) -> String {
     let mut prev = String::new();
-    let chars: Vec<char> = expression.chars().collect();
+    let mut chars: Vec<char> = expression.chars().collect();
+    chars.push(' ');
     let start = start.min(chars.len());
     let end = end.clamp(start, chars.len());
     let line_number = if chars[..start].iter().filter(|&c| *c == '\n').count() > 100 {chars[..start].iter().filter(|&c| *c == '\n').count() -100} else {1};
@@ -82,7 +83,8 @@ pub fn error(expression: &str, start: usize, end: usize, msg: String) -> String 
     let column_start = start - line_start + 1;
     let column_end = end - line_start;
     let column = if column_start == column_end {format!("column {}", column_start)} else {format!("columns {}..{}", column_start,  column_end)};
-    let line: String = chars[line_start..line_end].iter().collect();
+    let line: String = chars[line_start..=line_end].iter().collect();
+    let line = line.replace("\n", "").replace("\r", "").replace('\t', " ");
     let pointer = " ".repeat(start - line_start + 3 + line_number.to_string().len()) + &"^".repeat((end - start).max(1));
     format!("\
         ERROR: {msg} at line {line_number}, {column}{prev}\

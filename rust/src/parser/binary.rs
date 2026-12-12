@@ -8,14 +8,21 @@ impl Parser {
     pub(crate) fn parse_assignment(&mut self) -> Result<Node, ParseError> {
         let mut left = self.parse_and_or()?;
         if let Some(operator) = self.optional(&["=", "+=", "-=", "*=", "/="]) {
-            let (start, _) = left.info();
+            let (start, end) = left.info();
             self.advance();
-            let right = self.parse_and_or()?;
+            let right = self.parse_statement()?;
             let variable = match left {
-                Node::AttributeCall(_, _, _, _) | Node::Identifier(_, _, _) | Node::Index(_, _, _, _)=> left,
+                Node::AttributeCall(..) | Node::Identifier(..) | Node::Index(..) => left,
+                Node::Nothing(..) => {
+                    return Err(ParseError::UnexpectedToken(error(
+                        &self.expression,
+                        start,
+                        end,
+                        format!("{} is builtin value in OVER. try another name.", left.value()),
+                    )))
+                }
                 _ => {
                     let value = left.value();
-                    let (_, end) = left.info();
                     Err(ParseError::UnexpectedToken(error(
                         &self.expression,
                         start,

@@ -16,7 +16,7 @@ pub enum Node {
     If(Box<Node>, Box<Node>, Option<Box<Node>>, usize, usize),
     While(Box<Node>, Box<Node>, Option<Box<Node>>, usize, usize),
     Loop(Box<Node>, usize, usize),
-    Break(usize, usize),
+    Break(Option<Box<Node>>, usize, usize),
     Block(Vec<Node>, usize, usize),
     Continue(usize, usize),
     Function(Box<Node>, Vec<Node>, Box<Node>, usize, usize),
@@ -51,7 +51,7 @@ impl Node {
             Node::If(_, _, _, start, end) => (*start, *end),
             Node::While(_, _, _, start, end) => (*start, *end),
             Node::Loop(_, start, end) => (*start, *end),
-            Node::Break(start, end) => (*start, *end),
+            Node::Break(_, start, end) => (*start, *end),
             Node::Block(_, start, end) => (*start, *end),
             Node::Continue(start, end) => (*start, *end),
             Node::Function(_, _, _, start, end) => (*start, *end),
@@ -93,7 +93,7 @@ impl Node {
                 "while ".to_owned() + &condition.value() + " {\n" + &body.value() + "\n" + "}"
             }
             Node::Loop(body, _, _) => "loop ".to_owned() + " {" + &body.value() + "}",
-            Node::Break(_, _) => String::from("break"),
+            Node::Break(_, _, _) => String::from("break"),
             Node::Continue(_, _) => String::from("continue"),
             Node::Block(nodes, _, _) => {
                 let mut result = String::new();

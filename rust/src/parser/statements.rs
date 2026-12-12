@@ -11,12 +11,12 @@ impl Parser {
             return Err(ParseError::UnexpectedEndOfInput(error(
                 &self.expression,
                 start,
-                end + 1,
+                end,
                 String::from("expected expression, got nothing.\n    try: if 10 > 5 {10 * 5}"),
             )));
         }
-        let condition: Node = self.parse_statement()?;
-        let body: Node = self.parse_block()?;
+        let condition = self.parse_statement()?;
+        let body = self.parse_block()?;
         if self.optional(&["else"]).is_some() {
             self.advance();
             let elsebody = if self.optional(&["if"]).is_some() {self.parse_if()?} else {self.parse_block()?};
@@ -52,8 +52,8 @@ impl Parser {
                 ),
             )));
         }
-        let condition: Node = self.parse_statement()?;
-        let body: Node = self.parse_block()?;
+        let condition = self.parse_statement()?;
+        let body = self.parse_block()?;
         if self.optional(&["else"]).is_some() {
             self.advance();
             let elsebody = self.parse_block()?;
@@ -222,7 +222,12 @@ impl Parser {
             Some(Token::Break(start, end)) => {
                 let (start, end) = (*start, *end);
                 self.advance();
-                Ok(Node::Break(start, end))
+                if self.optional(&["}"]).is_some() {
+                    Ok(Node::Break(None, start, end))
+                } else {
+                    let expression = self.parse_expression()?;
+                    Ok(Node::Break(Some(Box::new(expression)), start, end))
+                }
             }
             Some(Token::Continue(start, end)) => {
                 let (start, end) = (*start, *end);

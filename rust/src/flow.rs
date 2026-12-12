@@ -6,8 +6,8 @@ use crate::nodes::Node;
 #[derive(Clone, PartialEq, Debug)]
 pub enum Flow {
     Value(Value),
-    Break,
     Continue,
+    Break(Option<Node>),
     Return(Option<Node>),
 }
 
@@ -24,7 +24,7 @@ pub enum Value {
 
 impl Flow {
     pub fn option_break(&self) -> bool {
-        matches!(self, Flow::Break)
+        matches!(self, Flow::Break(_))
     }
 
     pub fn option_continue(&self) -> bool {
@@ -38,8 +38,8 @@ impl Flow {
     pub fn type_name(&self) -> &str {
         match self {
             Flow::Value(value) => value.type_name(),
-            Flow::Break => "break",
             Flow::Continue => "continue",
+            Flow::Break(_) => "break",
             Flow::Return(_) => "return",
         }
     }
@@ -47,8 +47,8 @@ impl Flow {
     pub fn display(&self) -> String {
         match self {
             Flow::Value(value) => value.display(),
-            Flow::Break => String::from("break"),
             Flow::Continue => String::from("continue"),
+            Flow::Break(_) => String::from("break"),
             Flow::Return(_) => String::from("return"),
         }
     }

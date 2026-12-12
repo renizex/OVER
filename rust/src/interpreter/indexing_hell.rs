@@ -1,7 +1,7 @@
 use crate::errors::{error, InterpretError};
 use crate::flow::{Flow, Value};
 use crate::flow::Value::Nothing;
-use crate::interpreter::core::{format_to_usize, Interpret};
+use crate::interpreter::core::{Interpret};
 use crate::nodes::Node;
 type ParseResult = ((Option<Node>, Vec<Node>), String);
 impl Interpret {
@@ -72,7 +72,7 @@ impl Interpret {
     ) -> Result<(Option<Node>, Vec<Node>), InterpretError> {
         let mut indexed = &mut original;
         for index in indices {
-            let usize_index = self.get_usize_index(index)?;
+            let usize_index = self.format_to_usize(index)?;
             indexed = match indexed.get_mut(usize_index) {
                 Some(some) => match some {
                     Node::List(list, _, _) => list,
@@ -209,9 +209,9 @@ impl Interpret {
     fn original_change(&mut self, mut original: Vec<Node>, indices: &mut [Node], victim: Node) -> Result<Vec<Node>, InterpretError> {
         let mut indexed = &mut original;
         let (last, rest) = indices.split_last().unwrap();
-        let usize_last = self.get_usize_index(last)?;
+        let usize_last = self.format_to_usize(last)?;
         for index in rest {
-            let usize_index = self.get_usize_index(index)?;
+            let usize_index = self.format_to_usize(index)?;
             indexed = match indexed.get_mut(usize_index) {
                 Some(Node::List(list, _, _)) => list,
                 _=> unreachable!()
@@ -234,9 +234,9 @@ impl Interpret {
     ) -> Result<Vec<Node>, InterpretError> {
         let mut indexed = &mut original;
         let (last, rest) = indices.split_last().unwrap();
-        let last_usize_index = self.get_usize_index(last)?;
+        let last_usize_index = self.format_to_usize(last)?;
         for index in rest {
-            let usize_index = self.get_usize_index(index)?;
+            let usize_index = self.format_to_usize(index)?;
             let fallback = indexed[usize_index].clone();
             indexed = match &mut indexed[usize_index] {
                 Node::List(list, _, _) => list,
@@ -280,15 +280,5 @@ impl Interpret {
         true_victim.push(victim);
         indexed[last_usize_index] = Node::List(true_victim.clone(), 0, 0);
         Ok(original)
-    }
-
-    fn get_usize_index(&mut self, last_index: &Node) -> Result<usize, InterpretError> {
-        match self.evaluate(last_index)? {
-            Flow::Value(Value::Number(number)) => {
-                let (start, end) = &last_index.info();
-                Ok(format_to_usize(number, &self.expression, *start, *end)?)
-            }
-            _ => unreachable!(),
-        }
     }
 }

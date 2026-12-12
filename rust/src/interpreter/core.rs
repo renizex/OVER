@@ -36,7 +36,7 @@ impl Interpret {
             Node::If(condition, body, elsebody, _, _) => self.evaluate_if(condition, body, elsebody),
             Node::While(condition, body, elsebody, start, end) => self.evaluate_while(condition, body, elsebody, *start, *end),
             Node::Loop(body, start, end) => self.evaluate_loop(body, *start, *end) ,
-            Node::Break(_, _) => Ok(Flow::Break),
+            Node::Break(expression, _, _) => self.evaluate_break(expression),
             Node::Continue(_, _) => Ok(Flow::Continue),
             Node::Block(nodes, _, _) => self.evaluate_block(nodes),
             Node::Bool(bool, _, _) => Ok(Flow::Value(Value::Bool(*bool))),
@@ -85,34 +85,44 @@ impl Interpret {
         ))))
     }
 
-}
-
-pub(crate) fn format_to_usize(
-    victim: f64,
-    expression: &str,
-    start: usize,
-    end: usize,
-) -> Result<usize, InterpretError> {
-    if victim.fract() != 0.0 {
-        {
-            Err(InterpretError::InvalidVariable(error(
-                expression,
-                start,
-                end,
-                format!("float indexes like '{victim}' are not allowed."),
-            )))
+    pub(crate) fn format_to_usize(
+        &mut self,
+        victim: &Node,
+    ) -> Result<usize, InterpretError> {
+        let (start, end) = victim.info();
+        let victim = match self.evaluate(victim)? {
+            Flow::Value(Value::Number(number)) => number,
+            _=> {
+                println!("{:?}", victim);
+                return Err(InterpretError::InvalidVariable(error(
+                    &self.expression,
+                    start,
+                    end,
+                    String::from("index can only be integer."),
+                )))
+            }
+        };
+        if victim.fract() != 0.0 {
+            {
+                Err(InterpretError::InvalidVariable(error(
+                    &self.expression,
+                    start,
+                    end,
+                    format!("float indexes like '{victim}' are not allowed."),
+                )))
+            }
+        } else if victim < 0.0 {
+            {
+                Err(InterpretError::InvalidVariable(error(
+                    &self.expression,
+                    start,
+                    end,
+                    String::from("indexes can not be negative."),
+                )))
+            }
+        } else {
+            Ok(victim as usize)
         }
-    } else if victim < 0.0 {
-        {
-            Err(InterpretError::InvalidVariable(error(
-                expression,
-                start,
-                end,
-                String::from("indexes can not be negative."),
-            )))
-        }
-    } else {
-        Ok(victim as usize)
     }
 }
 

@@ -124,4 +124,13 @@ impl Interpret {
         };
         Ok(Flow::Return(expression))
     }
+
+    pub fn evaluate_break(&mut self, expression: &Option<Box<Node>>) -> Result<Flow, InterpretError> {
+        let expression = if expression.is_some() {
+            Some(*expression.clone().unwrap())
+        } else {
+            None
+        };
+        Ok(Flow::Break(expression))
+    }
 }

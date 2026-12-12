@@ -77,8 +77,8 @@ impl Parser {
         } else {
             Err(ParseError::UnexpectedEndOfInput(error(
                 &self.expression,
-                self.expression.chars().count() - 2,
                 self.expression.chars().count() - 1,
+                self.expression.chars().count(),
                 format!("expected {display}got end of input."),
             )))
         }
@@ -99,7 +99,7 @@ impl Parser {
     }
 
     fn parse_postfix(&mut self) -> Result<Node, ParseError> {
-        let mut prefix: Node = self.parse_factor()?;
+        let mut prefix = self.parse_factor()?;
         while let Some(postfix) = self.optional(&["[", ".", ":", "(", "{"]) {
             let (start, _) = self.get_info();
             if postfix.value() == "[" {
@@ -138,7 +138,7 @@ impl Parser {
                 let (_, end) = self.get_info();
                 prefix = Node::ClassCall(Box::new(prefix), fields, start, end)
             }
-            while self.optional(&["."]).is_some() {
+            else if self.optional(&["."]).is_some() {
                 self.advance();
                 let postfix = self.parse_factor()?;
                 let (_, end) = self.get_info();
@@ -146,24 +146,22 @@ impl Parser {
                     return Err(ParseError::UnexpectedToken(error(&self.expression, start - 1, end, String::from("incorrect method call. use ':' instead of '.'."))))
                 }
                 prefix = Node::AttributeCall(Box::new(prefix), Box::new(postfix), start, end);
-                }
-            if self.optional(&[":"]).is_some() {
-                let mut arguments = Vec::new();
+            }
+            else if self.optional(&[":"]).is_some() {
+                let mut arguments = vec![prefix.clone()];
                 let (start, _) = self.get_info();
-                self.advance();
-                arguments.push(prefix.clone());
-                arguments.push(self.parse_factor()?);
                 while self.optional(&[":"]).is_some() {
                     self.advance();
                     arguments.push(self.parse_factor()?);
                 }
+                let identifier = arguments.pop().unwrap();
                 if self.optional(&["("]).is_some() {
                     self.advance();
                     if self.optional(&[")"]).is_some() {
                         let (_, end) = self.get_info();
                         self.advance();
                         return Ok(Node::FunctionCall(
-                            Box::new(arguments.pop().unwrap()),
+                            Box::new(identifier),
                             arguments,
                             start,
                             end,
@@ -171,12 +169,12 @@ impl Parser {
                     }
                     arguments.push(self.parse_assignment()?);
                     while self.optional(&[","]).is_some() {
-                        self.advance();
+                        self.consume(&[","])?;
                         arguments.push(self.parse_assignment()?);
                     }
                     let (_, end) = self.get_info();
                     self.consume(&[")"])?;
-                    prefix = Node::FunctionCall(Box::new(arguments.pop().unwrap()), arguments.clone(), start, end);
+                    return Ok(Node::FunctionCall(Box::new(identifier), arguments, start, end));
                 }
             }
         }
@@ -270,8 +268,8 @@ impl Parser {
                 let (start, end) = self.get_info();
                 Err(ParseError::UnexpectedToken(error(
                     &self.expression,
-                    start + 1,
-                    end + 1,
+                    start,
+                    end,
                     String::from("expected expression, got nothing."),
                 )))
             }

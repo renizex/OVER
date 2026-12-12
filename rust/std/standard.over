@@ -62,7 +62,7 @@ function sort(list) {
         sorted:append(number)
         while !stack:is_empty() {
             sorted:append(stack:pop())
-            }
+        }
     }
     return sorted
 }
