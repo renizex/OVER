@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::hash::Hash;
 use crate::errors::InterpretError;
 use crate::nodes::Node;
@@ -17,8 +16,8 @@ pub enum Value {
     Number(f64),
     Bool(bool),
     String(String),
-    List(Vec<Value>),
-    Dict(HashMap<Value, Value>),
+    List(usize),
+    Dict(usize),
     Nothing,
 }
 
@@ -41,15 +40,6 @@ impl Flow {
             Flow::Continue => "continue",
             Flow::Break(_) => "break",
             Flow::Return(_) => "return",
-        }
-    }
-
-    pub fn display(&self) -> String {
-        match self {
-            Flow::Value(value) => value.display(),
-            Flow::Continue => String::from("continue"),
-            Flow::Break(_) => String::from("break"),
-            Flow::Return(_) => String::from("return"),
         }
     }
 
@@ -105,34 +95,7 @@ impl Value {
             Value::Dict(_) => "dict",
         }
     }
-
-    pub fn display(&self) -> String {
-        match self {
-            Value::Object(value) => format!("{:?}", value),
-            Value::Number(value) => value.to_string(),
-            Value::Bool(value) => value.to_string(),
-            Value::String(value) => value.clone(),
-            Value::Nothing => String::from("nothing"),
-            Value::List(list) => {
-                let list: Vec<String> = list
-                    .iter()
-                    .map(|x| match x {
-                        Value::String(_) => format!("\"{}\"", x.display()),
-                        _ => x.display(),
-                    })
-                    .collect();
-                format!("[{}]", list.join(", "))
-            },
-            Value::Dict(dict) => {
-                let mut vec = Vec::new();
-                for (key, value) in dict {
-                    vec.push(format!("{}: {}", key.display(), value.display()));
-                }
-                format!("{{{}}} ", vec.join(", "))
-            }
-        }
-    }
-
+    
     pub fn expect_number(&self) -> Result<f64, InterpretError> {
         match self {
             Value::Number(value) => Ok(*value),

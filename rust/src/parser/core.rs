@@ -10,7 +10,7 @@ pub struct Parser {
 }
 
 pub fn parse(tokens: &[Token], expression: &str) -> Result<Node, ParseError> {
-    let mut nodes = Vec::<Node>::new();
+    let mut nodes = Vec::new();
     let mut parser = Parser {
         current_index: 0,
         tokens: tokens.to_owned(),

@@ -49,16 +49,6 @@ impl Interpret {
             objects.insert(arguments.value(), field);
         }
         let maximum = *self.objects.keys().max().unwrap_or(&0) + 1;
-        if !self.variables.is_empty() {
-            let length = self.variables.len() - 1;
-            self.variables[length]
-                .insert(identifier.value(), Value::Object(maximum));
-            self.objects.insert(maximum, objects.clone());
-            return Ok(Flow::Value(Value::Object(maximum)));
-        }
-        let mut hashmap = HashMap::new();
-        hashmap.insert(identifier.value(), Value::Object(maximum));
-        self.variables.push(hashmap);
         self.objects.insert(maximum, objects.clone());
         Ok(Flow::Value(Value::Object(maximum)))
     }

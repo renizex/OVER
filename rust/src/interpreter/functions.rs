@@ -23,7 +23,8 @@ impl Interpret {
         if &identifier.value() == "print" {
             let mut formatted_output = Vec::new();
             for node in arguments {
-                formatted_output.push(self.evaluate(node)?.display())
+                let flow = self.evaluate(node)?;
+                formatted_output.push(self.display(flow));
             }
             println!("{}", formatted_output.join(", "));
             return Ok(Flow::Value(Nothing));
@@ -39,7 +40,8 @@ impl Interpret {
                 )));
             }
             if let Some(some) = arguments.first() {
-                print!("{}", self.evaluate(some)?.display());
+                let flow = self.evaluate(some)?;
+                println!("{}", self.display(flow));
                 std::io::stdout()
                     .flush()
                     .map_err(|msg| InterpretError::UnexpectedValue(error(&self.expression, start, end, msg.to_string())))?;
@@ -57,7 +59,7 @@ impl Interpret {
                 Flow::Value(Value::Object(id)) => {
                     Ok(Flow::Value(Value::String(format!("{:?}", self.objects.get(&id).map_or_else(|| "nothing".to_string(), |obj| format!("{:?}", obj))))))
                 },
-                some => return Ok(Flow::Value(Value::String(some.display())))
+                some => return Ok(Flow::Value(Value::String(self.display(some))))
             }
         }
         if &identifier.value() == "system_time" {

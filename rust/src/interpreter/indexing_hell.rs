@@ -42,7 +42,7 @@ impl Interpret {
             }
             Node::Identifier(string_identifier, _, _) => {
                 let original = match self.evaluate(identifier)? {
-                    Flow::Value(Value::List(list)) => crate::interpreter::core::convert(list),
+                    Flow::Value(Value::List(id)) => self.convert(self.lists.get(&id).unwrap()),
                     _ => unreachable!(),
                 };
                 indices.reverse();
@@ -117,7 +117,7 @@ impl Interpret {
             Some(node) => match node.clone() {
                 Node::Identifier(identifier, _, _) => {
                     let mut list = match self.evaluate(&node)? {
-                        Flow::Value(Value::List(list)) => crate::interpreter::core::convert(list),
+                        Flow::Value(Value::List(id)) => self.convert(self.lists.get(&id).unwrap()),
                         _ => unreachable!(),
                     };
                     list.push(argument);
@@ -164,7 +164,7 @@ impl Interpret {
             }
             Node::Identifier(string_identifier, _, _) => {
                 let original = match self.evaluate(identifier)? {
-                    Flow::Value(Value::List(list)) => crate::interpreter::core::convert(list),
+                    Flow::Value(Value::List(id)) => self.convert(self.lists.get(&id).unwrap()),
                     _ => unreachable!(),
                 };
                 indices.reverse();
@@ -185,7 +185,7 @@ impl Interpret {
             }
             Node::Identifier(string_identifier, _, _) => {
                 let original = match self.evaluate(identifier)? {
-                    Flow::Value(Value::List(list)) => crate::interpreter::core::convert(list),
+                    Flow::Value(Value::List(id)) => self.convert(self.lists.get(&id).unwrap()),
                     _ => unreachable!(),
                 };
                 indices.reverse();

@@ -5,20 +5,24 @@ use crate::nodes::{Node};
 use crate::operations::*;
 use std::collections::HashMap;
 
-pub fn interpret(node: &Node, expression: &str) -> Result<Flow, InterpretError> {
+pub fn interpret(node: &Node, expression: &str) -> Result<(Flow, Interpret), InterpretError> {
     let mut interpret = Interpret {
-        variables: Vec::new(),
+        variables: vec![HashMap::new()],
         objects: HashMap::new(),
         classes: HashMap::new(),
+        lists: HashMap::new(),
+        dictionaries: HashMap::new(),
         functions: HashMap::new(),
         expression: expression.to_string(),
     };
-    interpret.evaluate(node)
+    Ok((interpret.evaluate(node)?, interpret))
 }
 
 pub struct Interpret {
     pub(crate) variables: Vec<HashMap<String, Value>>,
     pub(crate) objects: HashMap<usize, HashMap<String, Value>>,
+    pub(crate) lists: HashMap<usize, Vec<Value>>,
+    pub(crate) dictionaries: HashMap<usize, HashMap<Value, Value>>,
     pub(crate) classes: HashMap<String, Node>,
     pub(crate) functions: HashMap<String, Node>,
     pub(crate) expression: String,
@@ -124,19 +128,58 @@ impl Interpret {
             Ok(victim as usize)
         }
     }
-}
 
-pub(crate) fn convert(list: Vec<Value>) -> Vec<Node> {
-    let mut converted = Vec::new();
-    for value in list {
-        match value {
-            Value::Number(number) => converted.push(Node::Number(number, 0, 0)),
-            Value::Bool(bool) => converted.push(Node::Bool(bool, 0, 0)),
-            Value::String(string) => converted.push(Node::String(string, 0, 0)),
-            Value::List(list) => converted.push(Node::List(convert(list), 0, 0)),
-            Nothing => converted.push(Node::Nothing(0, 0)),
-            _ => unreachable!(),
+    pub(crate) fn convert(&self, list: &Vec<Value>) -> Vec<Node> {
+        let mut converted = Vec::new();
+        for value in list {
+            match value {
+                Value::Number(number) => converted.push(Node::Number(*number, 0, 0)),
+                Value::Bool(bool) => converted.push(Node::Bool(*bool, 0, 0)),
+                Value::String(string) => converted.push(Node::String(string.clone(), 0, 0)),
+                Value::List(id) => converted.push(Node::List(self.convert(self.lists.get(id).unwrap()), 0, 0)),
+                Nothing => converted.push(Node::Nothing(0, 0)),
+                _ => unreachable!(),
+            }
+        }
+        converted
+    }
+
+    pub fn display(&self, flow: Flow) -> String {
+        match flow {
+            Flow::Value(value) => match value {
+                Value::Number(value) => value.to_string(),
+                Value::Bool(value) => value.to_string(),
+                Value::String(value) => value.clone(),
+                Nothing => String::from("nothing"),
+                Value::List(id) => {
+                    let list: Vec<String> = self.lists.get(&id).unwrap()
+                        .iter()
+                        .map(|x| match x {
+                            Value::String(_) => format!("\"{}\"", self.display(Flow::Value(x.clone()))),
+                            _ => self.display(Flow::Value(x.clone())),
+                        })
+                        .collect();
+                    format!("[{}]", list.join(", "))
+                },
+                Value::Dict(id) => {
+                    let mut vec = Vec::new();
+                    for (key, value) in self.dictionaries.get(&id).unwrap() {
+                        vec.push(format!("{}: {}", self.display(Flow::Value(key.clone())), self.display(Flow::Value(value.clone()))));
+                    }
+                    format!("{{{}}} ", vec.join(", "))
+                },
+                Value::Object(id) => {
+                    let mut vec = Vec::new();
+                    for (name, value) in self.objects.get(&id).unwrap() {
+                        vec.push(format!("{}: {}", self.display(Flow::Value(Value::String(name.clone()))), self.display(Flow::Value(value.clone()))));
+                    }
+                    format!("{{{}}} ", vec.join(", "))
+                },
+            }
+            Flow::Continue => String::from("continue"),
+            Flow::Break(_) => String::from("break"),
+            Flow::Return(_) => String::from("return"),
         }
     }
-    converted
+
 }

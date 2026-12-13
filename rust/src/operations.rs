@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use crate::errors::{error, InterpretError};
 use crate::flow::{Value};
 
@@ -74,9 +75,9 @@ pub fn less_equal(a: f64, b: f64) -> bool {
     a <= b
 }
 
-pub fn is_in(a: Value, b: Value, start: usize, end: usize, expression: &str) -> Result<bool, InterpretError> {
+pub fn is_in(a: Value, b: Value, lists: &HashMap<usize, Vec<Value>>, start: usize, end: usize, expression: &str) -> Result<bool, InterpretError> {
     match b {
-        Value::List(list) => Ok(list.contains(&a)),
+        Value::List(id) => Ok(lists.get(&id).unwrap().contains(&a)),
         Value::String(string) => {
             let a = a.expect_string()?;
             Ok(string.contains(&a))

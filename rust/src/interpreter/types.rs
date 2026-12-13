@@ -11,7 +11,9 @@ impl Interpret {
         for node in list {
             result.push(self.evaluate(node)?.flow_unwrap())
         }
-        Ok(Flow::Value(Value::List(result)))
+        let maximum = self.lists.keys().max().unwrap_or(&0) + 1;
+        self.lists.insert(maximum, result);
+        Ok(Flow::Value(Value::List(maximum)))
     }
     
     pub fn evaluate_dict(&mut self, dict: &Vec<(Node, Node)>, start: usize, end: usize) -> Result<Flow, InterpretError> {
@@ -36,14 +38,17 @@ impl Interpret {
             };
             result.insert(key, value);
         }
-        Ok(Flow::Value(Value::Dict(result)))
+        let maximum = self.lists.keys().max().unwrap_or(&0) + 1;
+        self.dictionaries.insert(maximum, result);
+        Ok(Flow::Value(Value::Dict(maximum)))
     }
     
     pub fn evaluate_index(&mut self, identifier: &Node, index: &Node, start: usize, end: usize) -> Result<Flow, InterpretError> {
         let flow = self.evaluate(identifier)?;
         match &flow {
-            Flow::Value(Value::List(list)) => {
+            Flow::Value(Value::List(id)) => {
                 let index = self.format_to_usize(index)?;
+                let list = self.lists.get(&id).unwrap();
                 match list.get(index) {
                     Some(value) => Ok(Flow::Value(value.clone())),
                     None => {
@@ -69,9 +74,10 @@ impl Interpret {
                     Flow::Value(value) => value,
                     _=> return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("key can not be {}.", flow.type_name()))))
                 };
+                let dict = self.dictionaries.get(&dict).unwrap();
                 match dict.get(&index) {
                     Some(value) => Ok(Flow::Value(value.clone())),
-                    None => Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("key {} does not exist.", index.display()))))
+                    None => Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("key {} does not exist.", self.display(Flow::Value(index))))))
                 }
             }
             Flow::Value(Value::String(string)) => {

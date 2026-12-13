@@ -35,7 +35,7 @@ fn main() {
         }
     };
     let result = match core::interpret(&node, &expression) {
-        Ok(result) => result,
+        Ok(result) => result.0,
         Err(error) => {
             println!("{error}\n");
             return;

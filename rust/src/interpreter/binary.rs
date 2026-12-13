@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use crate::errors::{error, InterpretError};
 use crate::flow::{Flow, Value};
 use crate::interpreter::core::Interpret;
@@ -24,16 +23,10 @@ impl Interpret {
             }
             _=> unreachable!()
         };
+        let length = self.variables.len() - 1;
         match variable {
             Node::Identifier(_, _, _) => {
-                if !self.variables.is_empty() {
-                    let length = self.variables.len() - 1;
-                    self.variables[length].insert(variable.value(), evaluated_expression.clone());
-                    return Ok(Flow::Value(evaluated_expression));
-                }
-                let mut hashmap = HashMap::new();
-                hashmap.insert(variable.value(), evaluated_expression.clone());
-                self.variables.push(hashmap);
+                self.variables[length].insert(variable.value(), evaluated_expression.clone());
                 Ok(Flow::Value(evaluated_expression))
             }
             Node::AttributeCall(object, attribute, start, end) => {
@@ -65,7 +58,7 @@ impl Interpret {
     }
 
     pub(crate) fn binary(
-        &self,
+        &mut self,
         left: Value,
         operator: &Token,
         right: Value,
@@ -117,12 +110,14 @@ impl Interpret {
             }
             Token::NotEqual(_, _) => Ok(Flow::Value(Value::Bool(!equal(left, right, start, end, &self.expression)?))),
             Token::In(_, _) => {
-                Ok(Flow::Value(Value::Bool(is_in(left, right, start, end, &self.expression)?)))
+                Ok(Flow::Value(Value::Bool(is_in(left, right, &self.lists, start, end, &self.expression)?)))
             },
             Token::Range(_, _) => {
                 let a: f64 = left.expect_number()?;
                 let b: f64 = right.expect_number()?;
-                Ok(Flow::Value(Value::List(range_exclusive(a, b))))
+                let maximum = self.lists.keys().max().unwrap_or(&0) + 1;
+                self.lists.insert(maximum, range_exclusive(a, b));
+                Ok(Flow::Value(Value::List(maximum)))
             },
             Token::Or(_, _) => {
                 let a = left.expect_bool()?;

@@ -1,4 +1,4 @@
-use over::interpreter::core::interpret;
+use over::interpreter::core::{interpret};
 use over::lexer::lex;
 use over::parser::core::parse;
 
@@ -16,7 +16,7 @@ fn run(expression: &str) -> String {
         }
     };
     match interpret(&nodes, expression) {
-        Ok(flow) => flow.display(),
+        Ok((flow, interpreter)) => interpreter.display(flow),
         Err(error) => {
             panic!("ты обосрался: {error}")
         }

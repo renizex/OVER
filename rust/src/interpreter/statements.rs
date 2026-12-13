@@ -93,7 +93,8 @@ impl Interpret {
         }
         let length = self.variables.len() - 1;
         match self.evaluate(iterable)? {
-            Flow::Value(Value::List(mut list)) => {
+            Flow::Value(Value::List(id)) => {
+                let mut list = self.lists.get(&id).unwrap().clone();
                 self.validate(1, variables)?;
                 for (index, value) in enumerate(list.clone()) {
                     let variable_name = variables[0].value();
@@ -102,18 +103,18 @@ impl Interpret {
                     let new_value = self.variables[length].remove(&variable_name).unwrap();
                     list[index] = new_value;
                     if result.option_break() {
-                        self.variables[length].insert(iterable_name, Value::List(list));
+                        self.lists.insert(id, list);
                         return Ok(result)
                     }
                     if result.option_continue() {
                         continue;
                     }
                     if result.option_return() {
-                        self.variables[length].insert(iterable_name, Value::List(list));
+                        self.lists.insert(id, list);
                         return Ok(result)
                     }
                 }
-                self.variables[length].insert(iterable_name, Value::List(list));
+                self.lists.insert(id, list);
             },
             Flow::Value(Value::String(string)) => {
                 let mut new_string = String::new();
@@ -149,7 +150,9 @@ impl Interpret {
                     if variables.len() == 1 {
                         let mut hashmap = HashMap::new();
                         hashmap.insert(Value::String(name.clone()), attribute.clone());
-                        self.variables[length].insert(variables[0].value(), Value::Dict(hashmap));
+                        let maximum = self.dictionaries.keys().max().unwrap_or(&0) - 1;
+                        self.dictionaries.insert(maximum, hashmap);
+                        self.variables[length].insert(variables[0].value(), Value::Dict(maximum));
                     } else {
                         self.variables[length].insert(variables[0].value(), Value::String(name.clone()));
                         self.variables[length].insert(variables[1].value(), attribute.clone());
@@ -175,8 +178,9 @@ impl Interpret {
                 };
                 self.objects.insert(id, object);
             },
-            Flow::Value(Value::Dict(dict)) => {
+            Flow::Value(Value::Dict(id)) => {
                 self.validate(2, variables)?;
+                let dict = self.dictionaries.get(&id).unwrap().clone();
                 for (key, value) in dict {
                     if variables.len() == 2 {
                         self.variables[length].insert(variables[0].value(), key.clone());
@@ -184,20 +188,22 @@ impl Interpret {
                     } else {
                         let mut hashmap = HashMap::new();
                         hashmap.insert(key.clone(), value);
-                        self.variables[length].insert(variables[0].value(), Value::Dict(hashmap));
+                        let maximum = self.dictionaries.keys().max().unwrap_or(&0) - 1;
+                        self.dictionaries.insert(maximum, hashmap);
+                        self.variables[length].insert(variables[0].value(), Value::Dict(maximum));
                     }
                     let result = self.evaluate(body)?;
                     if variables.len() == 2 {
                         let new_value = self.variables[length].remove(&variables[1].value()).unwrap();
                         let dict = match self.variables[length].get_mut(&iterable.value()).unwrap() {
-                            Value::Dict(dict) => dict,
+                            Value::Dict(id) => self.dictionaries.get_mut(&id).unwrap(),
                             _ => unreachable!()
                         };
                         dict.insert(key, new_value);
                     } else {
                         let value = self.get_value(variables, length)?;
                         let dict = match self.variables[length].get_mut(&iterable.value()).unwrap() {
-                            Value::Dict(dict) => dict,
+                            Value::Dict(id) => self.dictionaries.get_mut(&id).unwrap(),
                             _ => unreachable!()
                         };
                         dict.insert(key, value);
@@ -229,7 +235,7 @@ impl Interpret {
     
     fn get_value(&mut self, variables: &[Node], length: usize) -> Result<Value, InterpretError> {
         match self.variables[length].remove(&variables[0].value()).unwrap() {
-            Value::Dict(hashmap) => Ok(hashmap.into_values().next().unwrap()),
+            Value::Dict(id) => Ok(self.dictionaries.get(&id).unwrap().clone().into_values().next().unwrap()),
             _ => unreachable!()
         }
     }
