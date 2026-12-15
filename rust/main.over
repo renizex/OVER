@@ -1,0 +1,41 @@
+function lex(expression) {
+    tokens = []
+    index = 0
+    while index < expression:length() {
+        char = expression[index]
+        if char == " " {
+        print(char)
+            index += 1
+            continue
+        }
+        else if char:is_number() {
+            number = []
+            while index < expression:length() {
+                char = expression[index]
+                if !char:is_number() {
+                    index += 1
+                    continue
+                }
+                number:append(num(char))
+                index += 1
+            }
+            tokens:append(number)
+            continue
+        }
+        else {tokens:append(char)}
+        index += 1
+    }
+    return tokens
+}
+
+function main() {
+    loop {
+        print("OVER OVER?")
+        expression = input("< ")
+        tokens = lex(expression)
+        print(tokens)
+        print()
+    }
+}
+
+main()

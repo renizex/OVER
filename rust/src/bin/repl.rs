@@ -4,10 +4,10 @@ use std::io::{self, Write};
 use over::interpreter::core;
 
 fn main() {
-    let random = include_str!("/home/renizex/projects/OVER/rust/std/random.over");
-    let standard = include_str!("/home/renizex/projects/OVER/rust/std/standard.over");
-    let mut expression: String = String::new();
-    let mut debug: bool = false;
+    let random = include_str!("../stdlib/over/random.over");
+    let standard = include_str!("../stdlib/over/standard.over");
+    let mut expression = String::new();
+    let mut debug = false;
     println!("OVER\n");
     loop {
         print!("> ");

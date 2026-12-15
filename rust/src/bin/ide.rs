@@ -3,8 +3,8 @@ use over::{lexer, parser};
 use over::interpreter::core;
 
 fn main() {
-    let random = include_str!("../../std/random.over");
-    let standard = include_str!("../../std/standard.over");
+    let random = include_str!("../stdlib/over/random.over");
+    let standard = include_str!("../stdlib/over/standard.over");
     let path: String = match std::env::args().nth(1) {
         Some(path) => path,
         None => {

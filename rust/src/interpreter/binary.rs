@@ -47,11 +47,22 @@ impl Interpret {
                     format!("object '{}' does not exist.", object.value()),
                 )))
             },
-            Node::Index(identifier, index, _, _) => {
-                let mut indices = Vec::new();
-                indices.push(*index.clone());
-                let (original, identifier) = self.recursive_change(identifier, &mut indices, expression.clone())?;
-                self.evaluate(&Node::Assignment(Box::new(Node::Identifier(identifier, 0, 0)), Box::new(Node::List(original, 0, 0)), 0, 0))
+            Node::Index(identifier, index, ..) => {
+                match self.evaluate(identifier)? {
+                    Flow::Value(Value::List(..)) | Flow::Value(Value::String(..)) => {
+                        let mut indices = Vec::new();
+                        indices.push(*index.clone());
+                        let (original, identifier) = self.recursive_change(identifier, &mut indices, expression.clone())?;
+                        self.evaluate(&Node::Assignment(Box::new(Node::Identifier(identifier, 0, 0)), Box::new(original), 0, 0))
+                    }
+                    Flow::Value(Value::Dict(id)) => {
+                        let key = self.evaluate(index)?.flow_unwrap();
+                        let value = self.evaluate(expression)?.flow_unwrap();
+                        self.dictionaries.get_mut(&id).unwrap().insert(key, value.clone());
+                        Ok(Flow::Value(value))
+                    }
+                    node => {println!("{:?}", node); unreachable!()}
+                }
             },
             _ => unreachable!(),
         }

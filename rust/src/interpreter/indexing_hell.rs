@@ -1,36 +1,10 @@
 use crate::errors::{error, InterpretError};
 use crate::flow::{Flow, Value};
-use crate::flow::Value::Nothing;
 use crate::interpreter::core::{Interpret};
 use crate::nodes::Node;
 type ParseResult = ((Option<Node>, Vec<Node>), String);
 impl Interpret {
-    pub(crate) fn builtin_pop(&mut self, arguments: &[Node], identifier: &Node) -> Result<Flow, InterpretError> {
-        if arguments.len() > 1 {
-            let (start, end) = identifier.info();
-            return Err(InterpretError::InvalidCall(error(
-                &self.expression,
-                start,
-                end,
-                format!("expected 0 arguments, got {}.", arguments.len() - 1),
-            )));
-        }
-        let ((popped, list), identifier) =
-            { self.recursive_pop(&arguments[0], &mut Vec::new())? };
-        let popped = match popped {
-            Some(some) => self.evaluate(&some)?,
-            None => Flow::Value(Nothing),
-        };
-        self.evaluate(&Node::Assignment(
-            Box::new(Node::Identifier(identifier, 0, 0)),
-            Box::new(Node::List(list, 0, 0)),
-            0,
-            0,
-        ))?;
-        Ok(popped)
-    }
-
-    fn recursive_pop(
+    pub fn recursive_pop(
         &mut self,
         identifier: &Node,
         indices: &mut Vec<Node>,
@@ -101,57 +75,7 @@ impl Interpret {
         Ok((popped, original))
     }
 
-    pub(crate) fn builtin_append(&mut self, arguments: &[Node], identifier: &Node) -> Result<Flow, InterpretError> {
-        if arguments.len() != 2 {
-            let (start, end) = identifier.info();
-            return Err(InterpretError::InvalidCall(error(
-                &self.expression,
-                start,
-                end,
-                format!("expected 1 arguments, got {}.", arguments.len() - 1),
-            )));
-        }
-        let mut god = arguments.to_owned();
-        let argument = god.pop().unwrap();
-        let (list, list_identifier) = match god.pop() {
-            Some(node) => match node.clone() {
-                Node::Identifier(identifier, _, _) => {
-                    let mut list = match self.evaluate(&node)? {
-                        Flow::Value(Value::List(id)) => self.convert(self.lists.get(&id).unwrap()),
-                        _ => unreachable!(),
-                    };
-                    list.push(argument);
-                    (list, identifier)
-                }
-                Node::Index(identifier, index, _, _) => {
-                    let mut indices = vec![*index];
-                    self.recursive_append(&identifier, &mut indices, argument)?
-                }
-                _ => {
-                    let (start, end) = identifier.info();
-                    return Err(InterpretError::InvalidCall(error(
-                        &self.expression.clone(),
-                        start,
-                        end,
-                        format!(
-                            "{} does not have attributes.",
-                            self.evaluate(&node)?.type_name()
-                        ),
-                    )));
-                }
-            },
-            _ => unreachable!(),
-        };
-        self.evaluate(&Node::Assignment(
-            Box::new(Node::Identifier(list_identifier, 0, 0)),
-            Box::new(Node::List(list, 0, 0)),
-            0,
-            0,
-        ))?;
-        Ok(Flow::Value(Nothing))
-    }
-
-    fn recursive_append(
+    pub fn recursive_append(
         &mut self,
         identifier: &Node,
         indices: &mut Vec<Node>,
@@ -177,19 +101,37 @@ impl Interpret {
         }
     }
 
-    pub(crate) fn recursive_change(&mut self, identifier: &Node, indices: &mut Vec<Node>, victim: Node) -> Result<(Vec<Node>, String), InterpretError> {
+    pub(crate) fn recursive_change(&mut self, identifier: &Node, indices: &mut Vec<Node>, victim: Node) -> Result<(Node, String), InterpretError> {
         match &identifier {
             Node::Index(identifier, index, _, _) => {
                 indices.push(*index.clone());
                 self.recursive_change(identifier, indices, victim)
             }
             Node::Identifier(string_identifier, _, _) => {
-                let original = match self.evaluate(identifier)? {
-                    Flow::Value(Value::List(id)) => self.convert(self.lists.get(&id).unwrap()),
-                    _ => unreachable!(),
-                };
                 indices.reverse();
-                Ok((self.original_change(original, indices, victim)?, string_identifier.clone()))
+                match self.evaluate(identifier)? {
+                    Flow::Value(Value::List(id)) => {
+                        let original = self.convert(self.lists.get(&id).unwrap());
+                        Ok((self.original_change(original, indices, victim)?, string_identifier.clone()))
+                    },
+                    Flow::Value(Value::String(mut string)) => {
+                        let index = self.format_to_usize(&indices.pop().unwrap())?;
+                        let victim = match victim.clone() {
+                            Node::String(string, ..) => string,
+                            _=> {
+                                let (start, end) = victim.info();
+                                let type_name = self.evaluate(&victim)?.type_name().to_string();
+                                return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("can not assign {} to string.", type_name))))
+                            }
+                        };
+                        let bite_index = string.char_indices().nth(index).unwrap().0;
+                        let victim_index = victim.len();
+                        string.insert_str(bite_index, &victim);
+                        string.remove(victim_index + bite_index);
+                        Ok((Node::String(string.clone(), 0, 0), string_identifier.clone()))
+                    }
+                    _ => unreachable!(),
+                }
             },
             _ => {
                 let (start, end) = identifier.info();
@@ -206,7 +148,7 @@ impl Interpret {
         }
     }
 
-    fn original_change(&mut self, mut original: Vec<Node>, indices: &mut [Node], victim: Node) -> Result<Vec<Node>, InterpretError> {
+    fn original_change(&mut self, mut original: Vec<Node>, indices: &mut [Node], victim: Node) -> Result<Node, InterpretError> {
         let mut indexed = &mut original;
         let (last, rest) = indices.split_last().unwrap();
         let usize_last = self.format_to_usize(last)?;
@@ -214,12 +156,23 @@ impl Interpret {
             let usize_index = self.format_to_usize(index)?;
             indexed = match indexed.get_mut(usize_index) {
                 Some(Node::List(list, _, _)) => list,
+                Some(Node::String(string, ..)) => {
+                    let victim = match victim.clone() {
+                        Node::String(string, ..) => string,
+                        _=> unreachable!()
+                    };
+                    let bite_index = string.char_indices().nth(usize_index).unwrap().0;
+                    let victim_index = victim.len();
+                    string.insert_str(bite_index, &victim);
+                    string.remove(victim_index + bite_index);
+                    return Ok(Node::List(original, 0, 0))
+                },
                 _=> unreachable!()
             }
         }
         if indexed.get(usize_last).is_some() {
             indexed[usize_last] = victim;
-            return Ok(original)
+            return Ok(Node::List(original, 0, 0))
         }
         let (start, end) = last.info();
         let maximum = if !original.is_empty() { (original.len() - 1).to_string() } else { "list is empty.".to_string()};
