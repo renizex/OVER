@@ -5,5 +5,5 @@ pub mod lexer;
 pub mod nodes;
 pub mod operations;
 pub mod parser;
-pub mod tokens;
 pub mod stdlib;
+pub mod tokens;

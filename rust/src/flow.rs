@@ -1,6 +1,6 @@
-use std::hash::Hash;
 use crate::errors::InterpretError;
 use crate::nodes::Node;
+use std::hash::Hash;
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Flow {
@@ -73,12 +73,12 @@ impl Hash for Value {
         match self {
             Value::String(string) => string.hash(state),
             Value::Number(number) => {
-                let number = if *number == 0.0 {0.0} else {*number};
+                let number = if *number == 0.0 { 0.0 } else { *number };
                 number.to_bits().hash(state)
-            },
+            }
             Value::Bool(bool) => bool.hash(state),
             Value::Nothing => 0u8.hash(state),
-            _=> ()
+            _ => (),
         }
     }
 }
@@ -95,7 +95,7 @@ impl Value {
             Value::Dict(_) => "dict",
         }
     }
-    
+
     pub fn expect_number(&self) -> Result<f64, InterpretError> {
         match self {
             Value::Number(value) => Ok(*value),

@@ -1,6 +1,6 @@
 use over::flow::{Flow, Value};
-use over::{lexer, parser};
 use over::interpreter::core;
+use over::{lexer, parser};
 
 fn main() {
     let random = include_str!("../stdlib/over/random.over");

@@ -1,7 +1,7 @@
 use over::flow::{Flow, Value};
+use over::interpreter::core;
 use over::*;
 use std::io::{self, Write};
-use over::interpreter::core;
 
 fn main() {
     let random = include_str!("../stdlib/over/random.over");

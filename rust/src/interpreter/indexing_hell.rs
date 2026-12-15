@@ -1,6 +1,6 @@
-use crate::errors::{error, InterpretError};
+use crate::errors::{InterpretError, error};
 use crate::flow::{Flow, Value};
-use crate::interpreter::core::{Interpret};
+use crate::interpreter::core::Interpret;
 use crate::nodes::Node;
 type ParseResult = ((Option<Node>, Vec<Node>), String);
 impl Interpret {
@@ -101,7 +101,12 @@ impl Interpret {
         }
     }
 
-    pub(crate) fn recursive_change(&mut self, identifier: &Node, indices: &mut Vec<Node>, victim: Node) -> Result<(Node, String), InterpretError> {
+    pub(crate) fn recursive_change(
+        &mut self,
+        identifier: &Node,
+        indices: &mut Vec<Node>,
+        victim: Node,
+    ) -> Result<(Node, String), InterpretError> {
         match &identifier {
             Node::Index(identifier, index, _, _) => {
                 indices.push(*index.clone());
@@ -112,27 +117,38 @@ impl Interpret {
                 match self.evaluate(identifier)? {
                     Flow::Value(Value::List(id)) => {
                         let original = self.convert(self.lists.get(&id).unwrap());
-                        Ok((self.original_change(original, indices, victim)?, string_identifier.clone()))
-                    },
+                        Ok((
+                            self.original_change(original, indices, victim)?,
+                            string_identifier.clone(),
+                        ))
+                    }
                     Flow::Value(Value::String(mut string)) => {
                         let index = self.format_to_usize(&indices.pop().unwrap())?;
                         let victim = match victim.clone() {
                             Node::String(string, ..) => string,
-                            _=> {
+                            _ => {
                                 let (start, end) = victim.info();
                                 let type_name = self.evaluate(&victim)?.type_name().to_string();
-                                return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("can not assign {} to string.", type_name))))
+                                return Err(InterpretError::InvalidCall(error(
+                                    &self.expression,
+                                    start,
+                                    end,
+                                    format!("can not assign {} to string.", type_name),
+                                )));
                             }
                         };
                         let bite_index = string.char_indices().nth(index).unwrap().0;
                         let victim_index = victim.len();
                         string.insert_str(bite_index, &victim);
                         string.remove(victim_index + bite_index);
-                        Ok((Node::String(string.clone(), 0, 0), string_identifier.clone()))
+                        Ok((
+                            Node::String(string.clone(), 0, 0),
+                            string_identifier.clone(),
+                        ))
                     }
                     _ => unreachable!(),
                 }
-            },
+            }
             _ => {
                 let (start, end) = identifier.info();
                 Err(InterpretError::InvalidCall(error(
@@ -148,7 +164,12 @@ impl Interpret {
         }
     }
 
-    fn original_change(&mut self, mut original: Vec<Node>, indices: &mut [Node], victim: Node) -> Result<Node, InterpretError> {
+    fn original_change(
+        &mut self,
+        mut original: Vec<Node>,
+        indices: &mut [Node],
+        victim: Node,
+    ) -> Result<Node, InterpretError> {
         let mut indexed = &mut original;
         let (last, rest) = indices.split_last().unwrap();
         let usize_last = self.format_to_usize(last)?;
@@ -159,24 +180,36 @@ impl Interpret {
                 Some(Node::String(string, ..)) => {
                     let victim = match victim.clone() {
                         Node::String(string, ..) => string,
-                        _=> unreachable!()
+                        _ => unreachable!(),
                     };
                     let bite_index = string.char_indices().nth(usize_index).unwrap().0;
                     let victim_index = victim.len();
                     string.insert_str(bite_index, &victim);
                     string.remove(victim_index + bite_index);
-                    return Ok(Node::List(original, 0, 0))
-                },
-                _=> unreachable!()
+                    return Ok(Node::List(original, 0, 0));
+                }
+                _ => unreachable!(),
             }
         }
         if indexed.get(usize_last).is_some() {
             indexed[usize_last] = victim;
-            return Ok(Node::List(original, 0, 0))
+            return Ok(Node::List(original, 0, 0));
         }
         let (start, end) = last.info();
-        let maximum = if !original.is_empty() { (original.len() - 1).to_string() } else { "list is empty.".to_string()};
-        Err(InterpretError::InvalidCall(error(&self.expression, start - 1, end + 1, format!("index {} out of range. maximum index: {}.", usize_last, maximum))))
+        let maximum = if !original.is_empty() {
+            (original.len() - 1).to_string()
+        } else {
+            "list is empty.".to_string()
+        };
+        Err(InterpretError::InvalidCall(error(
+            &self.expression,
+            start - 1,
+            end + 1,
+            format!(
+                "index {} out of range. maximum index: {}.",
+                usize_last, maximum
+            ),
+        )))
     }
 
     fn append_original_vec(

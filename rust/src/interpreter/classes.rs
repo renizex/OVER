@@ -1,17 +1,27 @@
-use std::collections::HashMap;
-use crate::errors::{error, InterpretError};
-use crate::flow::{Flow, Value};
+use crate::errors::{InterpretError, error};
 use crate::flow::Value::Nothing;
+use crate::flow::{Flow, Value};
 use crate::interpreter::core::Interpret;
 use crate::nodes::Node;
+use std::collections::HashMap;
 
 impl Interpret {
-    pub fn evaluate_class(&mut self, identifier: &Node, node: &Node) -> Result<Flow, InterpretError> {
+    pub fn evaluate_class(
+        &mut self,
+        identifier: &Node,
+        node: &Node,
+    ) -> Result<Flow, InterpretError> {
         self.classes.insert(identifier.value(), node.clone());
         Ok(Flow::Value(Nothing))
     }
-    
-    pub fn evaluate_class_call(&mut self, identifier: &Node, fields: &Vec<Node>, start: usize, end: usize) -> Result<Flow, InterpretError> {
+
+    pub fn evaluate_class_call(
+        &mut self,
+        identifier: &Node,
+        fields: &Vec<Node>,
+        start: usize,
+        end: usize,
+    ) -> Result<Flow, InterpretError> {
         let mut objects = HashMap::new();
         let arguments = match self.classes.get(&identifier.value()) {
             Some(class) => match class {
@@ -52,8 +62,12 @@ impl Interpret {
         self.objects.insert(maximum, objects.clone());
         Ok(Flow::Value(Value::Object(maximum)))
     }
-    
-    pub fn evaluate_attribute_call(&mut self, identifier: &Node, attribute: &Node) -> Result<Flow, InterpretError> {
+
+    pub fn evaluate_attribute_call(
+        &mut self,
+        identifier: &Node,
+        attribute: &Node,
+    ) -> Result<Flow, InterpretError> {
         let evaluated = self.evaluate(identifier)?;
         match evaluated {
             Flow::Value(Value::Object(id)) => {
@@ -85,8 +99,12 @@ impl Interpret {
             }
         }
     }
-    
-    pub fn evaluate_methods(&mut self, identifier: &Node, methods: &Vec<Node>) -> Result<Flow, InterpretError> {
+
+    pub fn evaluate_methods(
+        &mut self,
+        identifier: &Node,
+        methods: &Vec<Node>,
+    ) -> Result<Flow, InterpretError> {
         if !self.classes.contains_key(&identifier.value()) {
             let (start, end) = identifier.info();
             return Err(InterpretError::InvalidVariable(error(

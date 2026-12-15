@@ -68,7 +68,11 @@ pub fn error(expression: &str, start: usize, end: usize, msg: String) -> String 
     chars.push(' ');
     let start = start.min(chars.len());
     let end = end.clamp(start, chars.len());
-    let line_number = if chars[..start].iter().filter(|&c| *c == '\n').count() > 100 {chars[..start].iter().filter(|&c| *c == '\n').count() -100} else {1};
+    let line_number = if chars[..start].iter().filter(|&c| *c == '\n').count() > 100 {
+        chars[..start].iter().filter(|&c| *c == '\n').count() - 100
+    } else {
+        1
+    };
     let mut line_start = start;
     let mut line_end = end;
     while line_start > 0 && chars[line_start - 1] != '\n' {
@@ -78,15 +82,25 @@ pub fn error(expression: &str, start: usize, end: usize, msg: String) -> String 
         line_end += 1;
     }
     if line_number > 1 {
-        prev = format!("\n    {} | {}", line_number - 1, create_line(line_start - 1, line_start - 1, &chars));
+        prev = format!(
+            "\n    {} | {}",
+            line_number - 1,
+            create_line(line_start - 1, line_start - 1, &chars)
+        );
     }
     let column_start = start - line_start + 1;
     let column_end = end - line_start;
-    let column = if column_start == column_end {format!("column {}", column_start)} else {format!("columns {}..{}", column_start,  column_end)};
+    let column = if column_start == column_end {
+        format!("column {}", column_start)
+    } else {
+        format!("columns {}..{}", column_start, column_end)
+    };
     let line: String = chars[line_start..=line_end].iter().collect();
     let line = line.replace("\n", "").replace("\r", "").replace('\t', " ");
-    let pointer = " ".repeat(start - line_start + 3 + line_number.to_string().len()) + &"^".repeat((end - start).max(1));
-    format!("\
+    let pointer = " ".repeat(start - line_start + 3 + line_number.to_string().len())
+        + &"^".repeat((end - start).max(1));
+    format!(
+        "\
         ERROR: {msg} at line {line_number}, {column}{prev}\
         \n    {line_number} | {line}\
         \n    {pointer}"

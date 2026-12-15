@@ -1,13 +1,18 @@
-use std::collections::HashMap;
-use itertools::enumerate;
-use crate::errors::{error, InterpretError};
-use crate::flow::{Flow, Value};
+use crate::errors::{InterpretError, error};
 use crate::flow::Value::Nothing;
+use crate::flow::{Flow, Value};
 use crate::interpreter::core::Interpret;
 use crate::nodes::Node;
+use itertools::enumerate;
+use std::collections::HashMap;
 
 impl Interpret {
-    pub fn evaluate_if(&mut self, condition: &Node, body: &Node, elsebody: &Option<Box<Node>>) -> Result<Flow, InterpretError> {
+    pub fn evaluate_if(
+        &mut self,
+        condition: &Node,
+        body: &Node,
+        elsebody: &Option<Box<Node>>,
+    ) -> Result<Flow, InterpretError> {
         if self.evaluate(condition)?.flow_unwrap().expect_bool()? {
             self.evaluate(body)
         } else {
@@ -18,19 +23,33 @@ impl Interpret {
         }
     }
 
-    pub fn evaluate_while(&mut self, condition: &Node, body: &Node, elsebody: &Option<Box<Node>>, start: usize, end: usize) -> Result<Flow, InterpretError> {
-        let mut last_result: Flow = Flow::Value(Nothing);
-        let mut count: i32 = 0;
+    pub fn evaluate_while(
+        &mut self,
+        condition: &Node,
+        body: &Node,
+        elsebody: &Option<Box<Node>>,
+        start: usize,
+        end: usize,
+    ) -> Result<Flow, InterpretError> {
+        let mut last_result = Flow::Value(Nothing);
+        let mut count = 0;
         while self.evaluate(condition)?.flow_unwrap().expect_bool()? {
             if count >= 1000000 {
-                return Err(InterpretError::ExecutionLimit(error(&self.expression, start, end, String::from(
-                    "execution limit exceed.",
-                ))));
+                return Err(InterpretError::ExecutionLimit(error(
+                    &self.expression,
+                    start,
+                    end,
+                    String::from("execution limit exceed."),
+                )));
             }
-            let result: Flow = self.evaluate(body)?;
+            let result = self.evaluate(body)?;
             count += 1;
             if result.option_break() {
-                return Ok(result);
+                let Flow::Break(result) = result else {
+                    unreachable!()
+                };
+                last_result = self.evaluate(&result.unwrap_or(Node::Nothing(0, 0)))?;
+                break;
             }
             if result.option_continue() {
                 continue;
@@ -46,13 +65,21 @@ impl Interpret {
         Ok(last_result)
     }
 
-    pub fn evaluate_loop(&mut self, body: &Node, start: usize, end: usize) -> Result<Flow, InterpretError> {
+    pub fn evaluate_loop(
+        &mut self,
+        body: &Node,
+        start: usize,
+        end: usize,
+    ) -> Result<Flow, InterpretError> {
         let mut count: i32 = 0;
         loop {
             if count >= 1000000 {
-                return Err(InterpretError::ExecutionLimit(error(&self.expression, start, end, String::from(
-                    "execution limit exceed.",
-                ))));
+                return Err(InterpretError::ExecutionLimit(error(
+                    &self.expression,
+                    start,
+                    end,
+                    String::from("execution limit exceed."),
+                )));
             }
             let result: Flow = self.evaluate(body)?;
             count += 1;
@@ -85,7 +112,12 @@ impl Interpret {
         Ok(result)
     }
 
-    pub fn evaluate_for(&mut self, variables: &[Node], iterable: &Node, body: &Node) -> Result<Flow, InterpretError> {
+    pub fn evaluate_for(
+        &mut self,
+        variables: &[Node],
+        iterable: &Node,
+        body: &Node,
+    ) -> Result<Flow, InterpretError> {
         let variable_name = variables[0].value();
         let iterable_name = iterable.value();
         if self.variables.is_empty() {
@@ -104,29 +136,35 @@ impl Interpret {
                     list[index] = new_value;
                     if result.option_break() {
                         self.lists.insert(id, list);
-                        return Ok(result)
+                        return Ok(result);
                     }
                     if result.option_continue() {
                         continue;
                     }
                     if result.option_return() {
                         self.lists.insert(id, list);
-                        return Ok(result)
+                        return Ok(result);
                     }
                 }
                 self.lists.insert(id, list);
-            },
+            }
             Flow::Value(Value::String(string)) => {
                 let mut new_string = String::new();
                 self.validate(1, variables)?;
                 for char in string.chars() {
-                    self.variables[length].insert(variable_name.clone(), Value::String(char.to_string()));
+                    self.variables[length]
+                        .insert(variable_name.clone(), Value::String(char.to_string()));
                     let result = self.evaluate(body)?;
                     let new_char = match self.variables[length].remove(&variable_name).unwrap() {
                         Value::String(char) => char,
                         value => {
                             let (start, end) = body.info();
-                            return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected string, got {}.", value.type_name()))))
+                            return Err(InterpretError::InvalidCall(error(
+                                &self.expression,
+                                start,
+                                end,
+                                format!("expected string, got {}.", value.type_name()),
+                            )));
                         }
                     };
                     new_string.push_str(&new_char);
@@ -142,7 +180,7 @@ impl Interpret {
                     }
                 }
                 self.variables[length].insert(iterable_name, Value::String(new_string));
-            },
+            }
             Flow::Value(Value::Object(id)) => {
                 self.validate(2, variables)?;
                 let mut object = self.objects.get(&id).unwrap().clone();
@@ -154,7 +192,8 @@ impl Interpret {
                         self.dictionaries.insert(maximum, hashmap);
                         self.variables[length].insert(variables[0].value(), Value::Dict(maximum));
                     } else {
-                        self.variables[length].insert(variables[0].value(), Value::String(name.clone()));
+                        self.variables[length]
+                            .insert(variables[0].value(), Value::String(name.clone()));
                         self.variables[length].insert(variables[1].value(), attribute.clone());
                     }
                     let result = self.evaluate(body)?;
@@ -162,7 +201,12 @@ impl Interpret {
                         let value = self.get_value(variables, length)?;
                         object.insert(name, value);
                     } else {
-                        object.insert(name, self.variables[length].remove(&variables[1].value()).unwrap());
+                        object.insert(
+                            name,
+                            self.variables[length]
+                                .remove(&variables[1].value())
+                                .unwrap(),
+                        );
                         self.variables[length].remove(&variables[0].value());
                     }
                     if result.option_break() {
@@ -175,9 +219,9 @@ impl Interpret {
                         self.objects.insert(id, object);
                         return Ok(result);
                     }
-                };
+                }
                 self.objects.insert(id, object);
-            },
+            }
             Flow::Value(Value::Dict(id)) => {
                 self.validate(2, variables)?;
                 let dict = self.dictionaries.get(&id).unwrap().clone();
@@ -194,17 +238,21 @@ impl Interpret {
                     }
                     let result = self.evaluate(body)?;
                     if variables.len() == 2 {
-                        let new_value = self.variables[length].remove(&variables[1].value()).unwrap();
-                        let dict = match self.variables[length].get_mut(&iterable.value()).unwrap() {
+                        let new_value = self.variables[length]
+                            .remove(&variables[1].value())
+                            .unwrap();
+                        let dict = match self.variables[length].get_mut(&iterable.value()).unwrap()
+                        {
                             Value::Dict(id) => self.dictionaries.get_mut(&id).unwrap(),
-                            _ => unreachable!()
+                            _ => unreachable!(),
                         };
                         dict.insert(key, new_value);
                     } else {
                         let value = self.get_value(variables, length)?;
-                        let dict = match self.variables[length].get_mut(&iterable.value()).unwrap() {
+                        let dict = match self.variables[length].get_mut(&iterable.value()).unwrap()
+                        {
                             Value::Dict(id) => self.dictionaries.get_mut(&id).unwrap(),
-                            _ => unreachable!()
+                            _ => unreachable!(),
                         };
                         dict.insert(key, value);
                     }
@@ -219,7 +267,7 @@ impl Interpret {
                     }
                 }
             }
-            _ => unreachable!()
+            _ => unreachable!(),
         }
         Ok(Flow::Value(Nothing))
     }
@@ -227,16 +275,31 @@ impl Interpret {
     pub fn validate(&self, valid_len: usize, variables: &[Node]) -> Result<bool, InterpretError> {
         if variables.len() > valid_len {
             let (start, _) = variables[0].info();
-            let (_, end) = variables[variables.len() -1].info();
-            return Err(InterpretError::InvalidCall(error(&self.expression, start, end, format!("expected 1 or 2 variable, got {}.", variables.len()))))
+            let (_, end) = variables[variables.len() - 1].info();
+            return Err(InterpretError::InvalidCall(error(
+                &self.expression,
+                start,
+                end,
+                format!("expected 1 or 2 variable, got {}.", variables.len()),
+            )));
         }
         Ok(true)
     }
-    
+
     fn get_value(&mut self, variables: &[Node], length: usize) -> Result<Value, InterpretError> {
-        match self.variables[length].remove(&variables[0].value()).unwrap() {
-            Value::Dict(id) => Ok(self.dictionaries.get(&id).unwrap().clone().into_values().next().unwrap()),
-            _ => unreachable!()
+        match self.variables[length]
+            .remove(&variables[0].value())
+            .unwrap()
+        {
+            Value::Dict(id) => Ok(self
+                .dictionaries
+                .get(&id)
+                .unwrap()
+                .clone()
+                .into_values()
+                .next()
+                .unwrap()),
+            _ => unreachable!(),
         }
     }
 }

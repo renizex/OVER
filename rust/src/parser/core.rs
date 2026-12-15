@@ -126,28 +126,35 @@ impl Parser {
                 return Ok(Node::FunctionCall(Box::new(prefix), arguments, start, end));
             } else if postfix.value() == "{" {
                 if !matches!(prefix.clone(), Node::Identifier(identifier, _, _) if identifier.chars().next().unwrap().is_uppercase())
-                {return Ok(prefix)}
+                {
+                    return Ok(prefix);
+                }
                 self.advance();
                 let mut fields = Vec::new();
                 while self.optional(&["}"]).is_none() {
                     fields.push(self.parse_statement()?);
-                    if self.optional(&["}"]).is_some() {break}
+                    if self.optional(&["}"]).is_some() {
+                        break;
+                    }
                     self.consume(&[","])?;
                 }
                 self.consume(&["}"])?;
                 let (_, end) = self.get_info();
                 prefix = Node::ClassCall(Box::new(prefix), fields, start, end)
-            }
-            else if self.optional(&["."]).is_some() {
+            } else if self.optional(&["."]).is_some() {
                 self.advance();
                 let postfix = self.parse_factor()?;
                 let (_, end) = self.get_info();
                 if self.optional(&["("]).is_some() {
-                    return Err(ParseError::UnexpectedToken(error(&self.expression, start - 1, end, String::from("incorrect method call. use ':' instead of '.'."))))
+                    return Err(ParseError::UnexpectedToken(error(
+                        &self.expression,
+                        start - 1,
+                        end,
+                        String::from("incorrect method call. use ':' instead of '.'."),
+                    )));
                 }
                 prefix = Node::AttributeCall(Box::new(prefix), Box::new(postfix), start, end);
-            }
-            else if self.optional(&[":"]).is_some() {
+            } else if self.optional(&[":"]).is_some() {
                 let mut arguments = vec![prefix.clone()];
                 let (start, _) = self.get_info();
                 while self.optional(&[":"]).is_some() {
@@ -174,7 +181,12 @@ impl Parser {
                     }
                     let (_, end) = self.get_info();
                     self.consume(&[")"])?;
-                    return Ok(Node::FunctionCall(Box::new(identifier), arguments, start, end));
+                    return Ok(Node::FunctionCall(
+                        Box::new(identifier),
+                        arguments,
+                        start,
+                        end,
+                    ));
                 }
             }
         }
@@ -230,7 +242,9 @@ impl Parser {
                         self.consume(&[":"])?;
                         let value = self.parse_expression()?;
                         dict.push((key, value));
-                        if self.optional(&["}"]).is_some() {break}
+                        if self.optional(&["}"]).is_some() {
+                            break;
+                        }
                         self.consume(&[","])?;
                     }
                     self.consume(&["}"])?;

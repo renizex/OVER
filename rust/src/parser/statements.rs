@@ -1,4 +1,4 @@
-use crate::errors::{error, ParseError};
+use crate::errors::{ParseError, error};
 use crate::nodes::Node;
 use crate::parser::core::Parser;
 use crate::tokens::Token;
@@ -19,7 +19,11 @@ impl Parser {
         let body = self.parse_block()?;
         if self.optional(&["else"]).is_some() {
             self.advance();
-            let elsebody = if self.optional(&["if"]).is_some() {self.parse_if()?} else {self.parse_block()?};
+            let elsebody = if self.optional(&["if"]).is_some() {
+                self.parse_if()?
+            } else {
+                self.parse_block()?
+            };
             let (_, end) = self.get_info();
             return Ok(Node::If(
                 Box::new(condition),
@@ -145,8 +149,20 @@ impl Parser {
             let (_, end) = self.get_info();
             let value = identifier.value();
             let mut chars = value.chars();
-            let try_this = if chars.clone().all(|c| c.is_alphabetic()) {format!(" try '{}'.", chars.next().unwrap().to_uppercase().to_string() + chars.as_str())} else {"".to_string()};
-            return Err(ParseError::UnexpectedToken(error(&self.expression, start, end, format!("name of class must start with uppercase.{try_this}"))));
+            let try_this = if chars.clone().all(|c| c.is_alphabetic()) {
+                format!(
+                    " try '{}'.",
+                    chars.next().unwrap().to_uppercase().to_string() + chars.as_str()
+                )
+            } else {
+                "".to_string()
+            };
+            return Err(ParseError::UnexpectedToken(error(
+                &self.expression,
+                start,
+                end,
+                format!("name of class must start with uppercase.{try_this}"),
+            )));
         }
         self.consume(&["{"])?;
         let mut fields = Vec::new();
@@ -164,7 +180,9 @@ impl Parser {
                     )));
                 }
             };
-            if self.optional(&["}"]).is_some() {break}
+            if self.optional(&["}"]).is_some() {
+                break;
+            }
             self.consume(&[","])?;
         }
         let (_, end) = self.get_info();
@@ -200,7 +218,13 @@ impl Parser {
         let iterable = self.parse_assignment()?;
         let body = self.parse_block()?;
         let (_, end) = self.get_info();
-        Ok(Node::For(variables, Box::new(iterable), Box::new(body), start, end))
+        Ok(Node::For(
+            variables,
+            Box::new(iterable),
+            Box::new(body),
+            start,
+            end,
+        ))
     }
 
     fn parse_block(&mut self) -> Result<Node, ParseError> {

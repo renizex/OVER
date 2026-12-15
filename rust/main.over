@@ -4,7 +4,6 @@ function lex(expression) {
     while index < expression:length() {
         char = expression[index]
         if char == " " {
-        print(char)
             index += 1
             continue
         }
@@ -12,10 +11,7 @@ function lex(expression) {
             number = []
             while index < expression:length() {
                 char = expression[index]
-                if !char:is_number() {
-                    index += 1
-                    continue
-                }
+                if !char:is_number() {break}
                 number:append(num(char))
                 index += 1
             }
