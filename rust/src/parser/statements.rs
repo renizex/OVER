@@ -15,7 +15,7 @@ impl Parser {
                 String::from("expected expression, got nothing.\n    try: if 10 > 5 {10 * 5}"),
             )));
         }
-        let condition = self.parse_statement()?;
+        let condition = self.parse_comment()?;
         let body = self.parse_block()?;
         if self.optional(&["else"]).is_some() {
             self.advance();
@@ -56,7 +56,7 @@ impl Parser {
                 ),
             )));
         }
-        let condition = self.parse_statement()?;
+        let condition = self.parse_comment()?;
         let body = self.parse_block()?;
         if self.optional(&["else"]).is_some() {
             self.advance();
@@ -232,7 +232,7 @@ impl Parser {
         self.consume(&["{"])?;
         let mut nodes = Vec::new();
         while self.optional(&["}"]).is_none() {
-            nodes.push(self.parse_statement()?);
+            nodes.push(self.parse_comment()?);
         }
         self.consume(&["}"])?;
         Ok(Node::Block(nodes, start, self.get_info().1))

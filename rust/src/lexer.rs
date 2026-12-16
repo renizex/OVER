@@ -1,10 +1,11 @@
+
 use crate::errors::{LexError, error};
 use crate::tokens::Token;
 use crate::tokens::Token::{DivideAssign, MultiplyAssign, PlusAssign};
 use itertools::Itertools;
 
 pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
-    let mut tokens: Vec<Token> = Vec::new();
+    let mut tokens = Vec::new();
     let mut characters = expression.chars().enumerate().multipeek();
     while let Some((index, character)) = characters.next() {
         match character {
@@ -33,9 +34,15 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                 tokens.push(Token::Multiply(index, index + 1));
             }
             '/' => {
-                if let Some(&(_, '=')) = characters.peek() {
+                let char = characters.peek();
+                if let Some(&(_, '=')) = char {
                     characters.next();
                     tokens.push(DivideAssign(index, index + 2));
+                    continue;
+                }
+                if let Some(&(_, '/')) = char {
+                    characters.next();
+                    tokens.push(Token::Comment(index, index + 2));
                     continue;
                 }
                 tokens.push(Token::Divide(index, index + 1));

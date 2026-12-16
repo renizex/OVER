@@ -1,7 +1,9 @@
+
 function lex(expression) {
     tokens = []
     index = 0
     while index < expression:length() {
+        // всем привет ребята //
         char = expression[index]
         if char == " " {
             index += 1
@@ -15,7 +17,7 @@ function lex(expression) {
                 number:append(num(char))
                 index += 1
             }
-            tokens:append(number)
+            tokens:append(num(number:join("")))
             continue
         }
         else {tokens:append(char)}

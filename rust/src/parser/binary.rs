@@ -10,7 +10,7 @@ impl Parser {
         if let Some(operator) = self.optional(&["=", "+=", "-=", "*=", "/="]) {
             let (start, end) = left.info();
             self.advance();
-            let right = self.parse_statement()?;
+            let right = self.parse_comment()?;
             let variable = match left {
                 Node::AttributeCall(..) | Node::Identifier(..) | Node::Index(..) => left,
                 Node::Nothing(..) => {

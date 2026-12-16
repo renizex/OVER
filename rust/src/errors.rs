@@ -117,5 +117,5 @@ fn create_line(start: usize, end: usize, chars: &[char]) -> String {
         line_end += 1;
     }
     let line: String = chars[line_start..=line_end].iter().collect();
-    line
+    line.replace("\n", "").replace("\r", "").replace('\t', " ")
 }

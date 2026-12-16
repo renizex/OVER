@@ -5,7 +5,6 @@ use crate::flow::Value;
 use crate::interpreter::core::Interpret;
 use crate::nodes::Node;
 use crate::stdlib::builtins::functions::Value::Nothing;
-use itertools::Itertools;
 use std::io::Write;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};

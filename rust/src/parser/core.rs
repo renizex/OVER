@@ -18,7 +18,7 @@ pub fn parse(tokens: &[Token], expression: &str) -> Result<Node, ParseError> {
     };
 
     while parser.current_index < parser.tokens.len() {
-        nodes.push(parser.parse_statement()?)
+        nodes.push(parser.parse_comment()?)
     }
     if nodes.is_empty() {
         return Err(ParseError::UnexpectedEndOfInput(String::from(
@@ -84,6 +84,24 @@ impl Parser {
         }
     }
 
+    pub fn parse_comment(&mut self) -> Result<Node, ParseError> {
+        if self.optional(&["//"]).is_some() {
+            let (start, end) = self.current().unwrap().info();
+            self.advance();
+            while self.optional(&["//"]).is_none() {
+                self.advance();
+                if self.current_index > self.expression.len() {
+                    return Err(ParseError::UnexpectedEndOfInput(error(&self.expression, start, end, "forgot to end comment section?".to_string())))//
+                }
+            }
+            self.consume(&["//"])?;
+            if self.current().is_none() {
+                return Ok(Node::Nothing(0, 0))
+            }
+        }
+        self.parse_statement()
+    }
+
     pub(crate) fn parse_unary(&mut self) -> Result<Node, ParseError> {
         if let Some(operator) = self.optional(&["-", "!"]) {
             let (start, _) = self.get_info();
@@ -125,17 +143,15 @@ impl Parser {
                 let (_, end) = self.get_info();
                 return Ok(Node::FunctionCall(Box::new(prefix), arguments, start, end));
             } else if postfix.value() == "{" {
-                if !matches!(prefix.clone(), Node::Identifier(identifier, _, _) if identifier.chars().next().unwrap().is_uppercase())
-                {
-                    return Ok(prefix);
-                }
+                if !matches!(prefix.clone(), Node::Identifier(identifier, _, _) if identifier.chars().next().unwrap().is_uppercase()) {return Ok(prefix)}
                 self.advance();
                 let mut fields = Vec::new();
                 while self.optional(&["}"]).is_none() {
-                    fields.push(self.parse_statement()?);
+                    fields.push(self.parse_expression()?);
                     if self.optional(&["}"]).is_some() {
                         break;
                     }
+                    println!("{:?}", fields);
                     self.consume(&[","])?;
                 }
                 self.consume(&["}"])?;
