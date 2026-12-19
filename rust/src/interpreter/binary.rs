@@ -109,18 +109,18 @@ impl Interpret {
                 &self.expression,
             )?)),
             Token::Minus(_, _) => {
-                let a: f64 = left.expect_number()?;
-                let b: f64 = right.expect_number()?;
+                let a = left.expect_number(&self.expression, start, end)?;
+                let b: f64 = right.expect_number(&self.expression, start, end)?;
                 Ok(Flow::Value(Value::Number(minus(a, b))))
             }
             Token::Multiply(_, _) => {
-                let a: f64 = left.expect_number()?;
-                let b: f64 = right.expect_number()?;
+                let a: f64 = left.expect_number(&self.expression, start, end)?;
+                let b: f64 = right.expect_number(&self.expression, start, end)?;
                 Ok(Flow::Value(Value::Number(multiply(a, b))))
             }
             Token::Divide(_, _) => {
-                let a: f64 = left.expect_number()?;
-                let b: f64 = right.expect_number()?;
+                let a: f64 = left.expect_number(&self.expression, start, end)?;
+                let b: f64 = right.expect_number(&self.expression, start, end)?;
                 Ok(Flow::Value(Value::Number(divide(
                     a,
                     b,
@@ -130,8 +130,8 @@ impl Interpret {
                 )?)))
             }
             Token::Modulo(_, _) => {
-                let a: f64 = left.expect_number()?;
-                let b: f64 = right.expect_number()?;
+                let a: f64 = left.expect_number(&self.expression, start, end)?;
+                let b: f64 = right.expect_number(&self.expression, start, end)?;
                 Ok(Flow::Value(Value::Number(modulo(
                     a,
                     b,
@@ -141,13 +141,13 @@ impl Interpret {
                 )?)))
             }
             Token::Greater(_, _) => {
-                let a: f64 = left.expect_number()?;
-                let b: f64 = right.expect_number()?;
+                let a: f64 = left.expect_number(&self.expression, start, end)?;
+                let b: f64 = right.expect_number(&self.expression, start, end)?;
                 Ok(Flow::Value(Value::Bool(greater(a, b))))
             }
             Token::Less(_, _) => {
-                let a: f64 = left.expect_number()?;
-                let b: f64 = right.expect_number()?;
+                let a: f64 = left.expect_number(&self.expression, start, end)?;
+                let b: f64 = right.expect_number(&self.expression, start, end)?;
                 Ok(Flow::Value(Value::Bool(less(a, b))))
             }
             Token::Equal(_, _) => Ok(Flow::Value(Value::Bool(equal(
@@ -158,13 +158,13 @@ impl Interpret {
                 &self.expression,
             )?))),
             Token::GreaterEqual(_, _) => {
-                let a: f64 = left.expect_number()?;
-                let b: f64 = right.expect_number()?;
+                let a: f64 = left.expect_number(&self.expression, start, end)?;
+                let b: f64 = right.expect_number(&self.expression, start, end)?;
                 Ok(Flow::Value(Value::Bool(greater_equal(a, b))))
             }
             Token::LessEqual(_, _) => {
-                let a: f64 = left.expect_number()?;
-                let b: f64 = right.expect_number()?;
+                let a: f64 = left.expect_number(&self.expression, start, end)?;
+                let b: f64 = right.expect_number(&self.expression, start, end)?;
                 Ok(Flow::Value(Value::Bool(less_equal(a, b))))
             }
             Token::NotEqual(_, _) => Ok(Flow::Value(Value::Bool(!equal(
@@ -183,20 +183,20 @@ impl Interpret {
                 &self.expression,
             )?))),
             Token::Range(_, _) => {
-                let a: f64 = left.expect_number()?;
-                let b: f64 = right.expect_number()?;
+                let a: f64 = left.expect_number(&self.expression, start, end)?;
+                let b: f64 = right.expect_number(&self.expression, start, end)?;
                 let maximum = self.lists.keys().max().unwrap_or(&0) + 1;
                 self.lists.insert(maximum, range_exclusive(a, b));
                 Ok(Flow::Value(Value::List(maximum)))
             }
             Token::Or(_, _) => {
-                let a = left.expect_bool()?;
-                let b = right.expect_bool()?;
+                let a = left.expect_bool(&self.expression, start, end)?;
+                let b = right.expect_bool(&self.expression, start, end)?;
                 Ok(Flow::Value(Value::Bool(or(a, b))))
             }
             Token::And(_, _) => {
-                let a = left.expect_bool()?;
-                let b = right.expect_bool()?;
+                let a = left.expect_bool(&self.expression, start, end)?;
+                let b = right.expect_bool(&self.expression, start, end)?;
                 Ok(Flow::Value(Value::Bool(and(a, b))))
             }
             _ => {

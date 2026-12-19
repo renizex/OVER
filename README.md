@@ -8,6 +8,7 @@ OVER's main goal is to be simple and understandable for beginners, while also he
 ### clone
 - git clone https://github.com/renizex/OVER.git
 - cd OVER
+- cd rust
 
 ### REPL
 cargo run --bin repl

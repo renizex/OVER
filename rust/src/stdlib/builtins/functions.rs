@@ -1,4 +1,4 @@
-use crate::errors::InterpretError;
+use crate::errors::{ErrorDiagnostics, InterpretError};
 use crate::errors::error;
 use crate::flow::Flow;
 use crate::flow::Value;
@@ -192,8 +192,15 @@ impl Interpret {
         Ok(Flow::Value(Value::Number(
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
-                .map_err(|_| InterpretError::InvalidCall("how's C going".to_string()))?
-                .as_millis() as f64,
+                .map_err(|_| InterpretError::InvalidCall(
+                    ErrorDiagnostics{
+                        message: String::from("how's C going"),
+                        raw: String::from("всем привет ребята"),
+                        source: String::from("всем привет ребята"),
+                        start: 0,
+                        end: 0,
+                    }
+                ))?.as_millis() as f64,
         )))
     }
 

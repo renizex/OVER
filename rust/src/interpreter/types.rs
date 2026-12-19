@@ -1,4 +1,4 @@
-use crate::errors::{InterpretError, error};
+use crate::errors::{error, ErrorDiagnostics, InterpretError};
 use crate::flow::Value::Nothing;
 use crate::flow::{Flow, Value};
 use crate::interpreter::core::Interpret;
@@ -118,7 +118,7 @@ impl Interpret {
                 let index = self.format_to_usize(index)?;
                 match string.chars().nth(index) {
                     Some(char) => Ok(Flow::Value(Value::String(char.to_string()))),
-                    None => Err(InterpretError::InvalidCall("gavno".to_string())),
+                    None => Err(InterpretError::InvalidCall(ErrorDiagnostics{message: String::from("gavno"), source: String::from("всем привет ребята"), raw: String::from("всем привет ребята"), start: 0, end: 0})),
                 }
             }
             _ => {

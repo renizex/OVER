@@ -1,4 +1,4 @@
-use crate::errors::InterpretError;
+use crate::errors::{error, InterpretError};
 use crate::nodes::Node;
 use std::hash::Hash;
 
@@ -96,33 +96,30 @@ impl Value {
         }
     }
 
-    pub fn expect_number(&self) -> Result<f64, InterpretError> {
+    pub fn expect_number(&self, expression: &str, start: usize, end: usize) -> Result<f64, InterpretError> {
         match self {
             Value::Number(value) => Ok(*value),
-            _ => Err(InterpretError::UnexpectedValue(format!(
-                "expected number, got {}.",
-                self.type_name()
-            ))),
+            _ => Err(InterpretError::UnexpectedValue(error(expression, start, end, format!("expected number, got {}.", self.type_name()))))
         }
     }
 
-    pub fn expect_bool(&self) -> Result<bool, InterpretError> {
+    pub fn expect_bool(&self, expression: &str, start: usize, end: usize) -> Result<bool, InterpretError> {
         match self {
             Value::Bool(value) => Ok(*value),
-            _ => Err(InterpretError::UnexpectedValue(format!(
+            _ => Err(InterpretError::UnexpectedValue(error(expression, start, end, format!(
                 "expected bool, got {}.",
                 self.type_name()
-            ))),
+            )))),
         }
     }
 
-    pub fn expect_string(&self) -> Result<String, InterpretError> {
+    pub fn expect_string(&self, expression: &str, start: usize, end: usize) -> Result<String, InterpretError> {
         match self {
             Value::String(value) => Ok(value.clone()),
-            _ => Err(InterpretError::UnexpectedValue(format!(
+            _ => Err(InterpretError::UnexpectedValue(error(expression, start, end, format!(
                 "expected string, got {}.",
                 self.type_name()
-            ))),
+            )))),
         }
     }
 }

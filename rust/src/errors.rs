@@ -1,14 +1,23 @@
 use std::fmt;
 
 #[derive(Debug, Eq, Hash, PartialEq)]
+pub struct ErrorDiagnostics {
+    pub message: String,
+    pub source: String,
+    pub raw: String,
+    pub start: usize,
+    pub end: usize,
+}
+
+#[derive(Debug, Eq, Hash, PartialEq)]
 pub enum InterpretError {
-    InvalidVariable(String),
-    InvalidOperator(String),
-    DivisionByZero(String),
-    UnexpectedValue(String),
-    ExecutionLimit(String),
-    InvalidType(String),
-    InvalidCall(String),
+    InvalidVariable(ErrorDiagnostics),
+    InvalidOperator(ErrorDiagnostics),
+    DivisionByZero(ErrorDiagnostics),
+    UnexpectedValue(ErrorDiagnostics),
+    ExecutionLimit(ErrorDiagnostics),
+    InvalidType(ErrorDiagnostics),
+    InvalidCall(ErrorDiagnostics),
 }
 
 impl fmt::Display for InterpretError {
@@ -22,14 +31,14 @@ impl fmt::Display for InterpretError {
             InterpretError::InvalidType(msg) => msg,
             InterpretError::InvalidCall(msg) => msg,
         };
-        write!(f, "{error}")
+        write!(f, "{}", error.message)
     }
 }
 
 #[derive(Debug)]
 pub enum ParseError {
-    UnexpectedToken(String),
-    UnexpectedEndOfInput(String),
+    UnexpectedToken(ErrorDiagnostics),
+    UnexpectedEndOfInput(ErrorDiagnostics),
 }
 
 impl fmt::Display for ParseError {
@@ -38,16 +47,16 @@ impl fmt::Display for ParseError {
             ParseError::UnexpectedToken(msg) => msg,
             ParseError::UnexpectedEndOfInput(msg) => msg,
         };
-        write!(f, "{error}")
+        write!(f, "{}", error.message)
     }
 }
 
 #[derive(Debug)]
 pub enum LexError {
-    UnexpectedSymbol(String),
-    UnknownSymbol(String),
-    InvalidNumber(String),
-    InvalidString(String),
+    UnexpectedSymbol(ErrorDiagnostics),
+    UnknownSymbol(ErrorDiagnostics),
+    InvalidNumber(ErrorDiagnostics),
+    InvalidString(ErrorDiagnostics),
 }
 
 impl fmt::Display for LexError {
@@ -58,16 +67,16 @@ impl fmt::Display for LexError {
             LexError::InvalidNumber(msg) => msg,
             LexError::InvalidString(msg) => msg,
         };
-        write!(f, "{error}")
+        write!(f, "{}", error.message)
     }
 }
 
-pub fn error(expression: &str, start: usize, end: usize, msg: String) -> String {
+pub fn error(expression: &str, original_start: usize, original_end: usize, msg: String) -> ErrorDiagnostics {
     let mut prev = String::new();
     let mut chars: Vec<char> = expression.chars().collect();
     chars.push(' ');
-    let start = start.min(chars.len());
-    let end = end.clamp(start, chars.len());
+    let start = original_start.min(chars.len());
+    let end = original_end.clamp(start, chars.len());
     let line_number = if chars[..start].iter().filter(|&c| *c == '\n').count() > 100 {
         chars[..start].iter().filter(|&c| *c == '\n').count() - 100
     } else {
@@ -99,12 +108,13 @@ pub fn error(expression: &str, start: usize, end: usize, msg: String) -> String 
     let line = line.replace("\n", "").replace("\r", "").replace('\t', " ");
     let pointer = " ".repeat(start - line_start + 3 + line_number.to_string().len())
         + &"^".repeat((end - start).max(1));
-    format!(
+    let message = format!(
         "\
         ERROR: {msg} at line {line_number}, {column}{prev}\
         \n    {line_number} | {line}\
         \n    {pointer}"
-    )
+    );
+    ErrorDiagnostics{message, raw: msg, start: original_start, end: original_end, source: expression.to_string()}
 }
 
 fn create_line(start: usize, end: usize, chars: &[char]) -> String {

@@ -13,7 +13,8 @@ impl Interpret {
         body: &Node,
         elsebody: &Option<Box<Node>>,
     ) -> Result<Flow, InterpretError> {
-        if self.evaluate(condition)?.flow_unwrap().expect_bool()? {
+        let (start, end) = condition.info();
+        if self.evaluate(condition)?.flow_unwrap().expect_bool(&self.expression, start, end)? {
             self.evaluate(body)
         } else {
             if let Some(node) = elsebody {
@@ -33,7 +34,7 @@ impl Interpret {
     ) -> Result<Flow, InterpretError> {
         let mut last_result = Flow::Value(Nothing);
         let mut count = 0;
-        while self.evaluate(condition)?.flow_unwrap().expect_bool()? {
+        while self.evaluate(condition)?.flow_unwrap().expect_bool(&self.expression, start, end)? {
             if count >= 1000000 {
                 return Err(InterpretError::ExecutionLimit(error(
                     &self.expression,

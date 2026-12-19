@@ -118,7 +118,7 @@ pub fn is_in(
     match b {
         Value::List(id) => Ok(lists.get(&id).unwrap().contains(&a)),
         Value::String(string) => {
-            let a = a.expect_string()?;
+            let a = a.expect_string(expression, start, end)?;
             Ok(string.contains(&a))
         }
         _ => Err(InterpretError::InvalidType(error(

@@ -55,8 +55,8 @@ impl Interpret {
             Node::Continue(_, _) => Ok(Flow::Continue),
             Node::Block(nodes, _, _) => self.evaluate_block(nodes),
             Node::Bool(bool, _, _) => Ok(Flow::Value(Value::Bool(*bool))),
-            Node::UnaryMinus(node, _, _) => {
-                let number = self.evaluate(node)?.flow_unwrap().expect_number()?;
+            Node::UnaryMinus(node, start, end) => {
+                let number = self.evaluate(node)?.flow_unwrap().expect_number(&self.expression, *start, *end)?;
                 Ok(Flow::Value(Value::Number(unary_minus(number))))
             }
             Node::Function(identifier, _, _, _, _) => self.evaluate_function(identifier, node),
