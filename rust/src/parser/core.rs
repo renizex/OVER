@@ -1,4 +1,4 @@
-use crate::errors::{error, ErrorDiagnostics, ParseError};
+use crate::errors::{error, ParseError};
 use crate::nodes::Node;
 use crate::tokens::Token;
 use std::fmt::Write as FmtWrite;
@@ -20,18 +20,7 @@ pub fn parse(tokens: &[Token], expression: &str) -> Result<Node, ParseError> {
     while parser.current_index < parser.tokens.len() {
         nodes.push(parser.parse_comment()?)
     }
-    if nodes.is_empty() {
-        let error = ErrorDiagnostics{
-            message: String::from("ERROR: empty input."),
-            raw: String::from("всем привет ребята"),
-            source: String::from("всем привет ребята"),
-            start: 0,
-            end: 0,
-            
-        };
-        return Err(ParseError::UnexpectedEndOfInput(error))
-    }
-    let (start, end) = nodes.last().unwrap().info();
+    let (start, end) = nodes.last().unwrap_or(&Node::Nothing(0, 1)).info();
     Ok(Node::Block(nodes, start, end))
 }
 

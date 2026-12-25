@@ -1,0 +1,24 @@
+<idea-plugin>
+    <id>com.renizex.over</id>
+    <name>OVER</name>
+    <vendor>renizex</vendor>
+    <description>
+        language support for OVER.
+    </description>
+    <depends>com.intellij.modules.platform</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <platform.lsp.integrationProvider
+                implementation="com.renizex.over.OverLspIntegrationProvider"
+        />
+        <lang.syntaxHighlighterFactory
+                language="OVER"
+                implementationClass="com.renizex.over.OverSyntaxHighlighterFactory"
+        />
+        <fileType
+                name="OVER"
+                language="OVER"
+                implementationClass="com.renizex.over.OverFileType"
+                fieldName="INSTANCE"
+                extensions="over"/>
+    </extensions>
+</idea-plugin>

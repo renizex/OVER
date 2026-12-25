@@ -231,7 +231,7 @@ pub fn lex(expression: &str) -> Result<Vec<Token>, LexError> {
                     }
                 }
                 let (start, end) = (index, index + string.chars().count());
-                if string.ends_with('"') && string.starts_with('"') {
+                if string.ends_with('"') && string.starts_with('"') && string.len() > 1{
                     string.pop();
                     string.remove(0);
                 } else {

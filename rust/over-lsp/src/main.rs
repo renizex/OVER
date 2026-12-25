@@ -31,7 +31,7 @@ fn main_loop(connection: Connection) -> Result<(), Box<dyn Error + Sync + Send>>
                 handle_request(request)
             }
             Message::Response(response) => {
-                eprintln!("ХУУУУУЙ {:?}", response);
+                eprintln!("{:?}", response);
             }
             Message::Notification(note) => {
                 handle_notification(&connection, note)?
@@ -42,7 +42,7 @@ fn main_loop(connection: Connection) -> Result<(), Box<dyn Error + Sync + Send>>
 }
 
 fn handle_request(request: Request) {
-    eprintln!("ХУУУУУУУЙ {:?}", request);
+    eprintln!("{:?}", request);
 }
 
 fn handle_notification(connection: &Connection, note: Notification) -> Result<(), Box<dyn Error + Sync + Send>> {
@@ -64,7 +64,9 @@ fn handle_notification(connection: &Connection, note: Notification) -> Result<()
             eprintln!("ТЫ СОХРАНИЛ ФАЙЛ");
             Ok(())
         }
-        _=> {eprintln!("что за хуйню ты мне подкинул"); Ok(())},
+        note => {
+            eprintln!("{note}"); Ok(())
+        },
     }
 }
 
@@ -98,7 +100,7 @@ fn publish_diagnostics(connection: &Connection, uri: Uri, god: Option<ErrorDiagn
             severity: Some(DiagnosticSeverity::ERROR),
             code: None,
             code_description: None,
-            source: Some("OVER".into()),
+            source: Some(String::from("OVER")),
             message: god.raw,
             related_information: None,
             tags: None,

@@ -1,0 +1,1 @@
+rootProject.name = "com.renizex.over-jetbrains"
